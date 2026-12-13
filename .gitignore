@@ -1,0 +1,17 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+engine/build/
+engine/build-debug/
+engine/build-asan/
+*.o
+*.dSYM/
+*.dSYM
+logs/
+*.pgn
+*.egg-info/
+build/
+dist/
