@@ -22,3 +22,25 @@
 - `match.py`: Runs N-game alternating-color UCI matches over opening FENs with W/D/L, Elo estimate, and optional PGN output.
 - `sprt.py`: Sequential Probability Ratio Test (SPRT) for comparing engine builds.
 - `play.py`: Interactive terminal human-vs-engine interface with Unicode board, SAN/coordinate input, and undo.
+
+## Web Architecture (`web/`)
+
+```text
++-------------------------------------------------------------------+
+| Browser (Vanilla HTML/CSS/JS, Unicode glyphs, no CDN/build step)  |
+|  - Click / drag-and-drop board, SAN/UCI box, eval bar, analysis   |
++-------------------------------+-----------------------------------+
+                                | HTTP JSON + WS /ws/analyze
+                                | (127.0.0.1:8000, Origin & CSP)
++-------------------------------v-----------------------------------+
+| FastAPI App (web/app.py)                                          |
+|  - Security middleware (Origin check, 64KB cap, CSP/nosniff)      |
+|  - GameStore (web/games.py): python-chess rules, 20 games, 1h TTL |
++-------------------------------+-----------------------------------+
+                                | async UCI stdio (asyncio Semaphore(2))
++-------------------------------v-----------------------------------+
+| UCIEngineBridge (web/engine_bridge.py)                            |
+|  - <=2 pooled C++ subprocesses (engine/build/engine)               |
+|  - Hard caps, timeout stop/kill, legal-move check, 1x restart     |
++-------------------------------------------------------------------+
+```

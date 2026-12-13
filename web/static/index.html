@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChessEngine v4 — Local UCI Web UI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>ChessEngine v4</h1>
+      <span id="engine-status" class="status-pill" aria-live="polite">Ready</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-new-game" type="button" aria-label="Start a new game">New Game</button>
+      <button id="btn-flip" type="button" aria-label="Flip board orientation">Flip Board</button>
+      <button id="btn-analysis" type="button" aria-pressed="false" aria-label="Toggle analysis mode">
+        Analysis Mode
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="board-column" aria-label="Chessboard area">
+      <div class="board-with-eval">
+        <div class="eval-wrapper" aria-label="Evaluation bar">
+          <div class="eval-bar" role="img" aria-label="Position evaluation">
+            <div id="eval-fill" class="eval-fill"></div>
+          </div>
+          <div id="eval-score" class="eval-score">0.00</div>
+        </div>
+
+        <div class="board-frame">
+          <div id="board" class="board" role="grid" aria-label="Chessboard"></div>
+        </div>
+      </div>
+
+      <div id="thinking-banner" class="thinking-banner hidden" role="status" aria-live="polite">
+        Engine thinking...
+      </div>
+
+      <div id="game-over-banner" class="game-over-banner hidden" role="status" aria-live="polite"></div>
+
+      <div id="live-announcer" class="sr-only" aria-live="polite"></div>
+    </section>
+
+    <aside class="side-panel" aria-label="Game controls and telemetry">
+      <section class="card">
+        <h2>Move Input</h2>
+        <form id="move-form" class="inline-form">
+          <label for="move-input" class="sr-only">Enter move in SAN or UCI</label>
+          <input
+            id="move-input"
+            type="text"
+            placeholder="Move (e.g. e4, Nf3, e2e4)"
+            autocomplete="off"
+            aria-label="Enter move in SAN or UCI"
+          >
+          <button id="btn-play-move" type="submit" aria-label="Play typed move">Play</button>
+        </form>
+        <div id="move-error" class="error-text" role="alert"></div>
+
+        <div class="button-row">
+          <button id="btn-undo" type="button" aria-label="Undo last move pair">Undo</button>
+          <button id="btn-resign" type="button" aria-label="Resign current game">Resign</button>
+          <button id="btn-stop-analysis" type="button" class="hidden" aria-label="Stop analysis">
+            Stop Analysis
+          </button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Engine Info</h2>
+        <dl class="telemetry-grid">
+          <dt>Depth</dt>
+          <dd id="info-depth">-</dd>
+          <dt>NPS</dt>
+          <dd id="info-nps">-</dd>
+          <dt>PV</dt>
+          <dd id="info-pv" class="pv-text">-</dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Moves</h2>
+        <div id="move-list" class="move-list" aria-label="Move list in SAN"></div>
+      </section>
+
+      <section class="card">
+        <h2>FEN &amp; PGN</h2>
+        <div class="inline-form">
+          <label for="fen-input" class="sr-only">FEN string</label>
+          <input id="fen-input" type="text" aria-label="FEN string" placeholder="Paste FEN...">
+          <button id="btn-load-fen" type="button" aria-label="Load FEN position">Load</button>
+          <button id="btn-copy-fen" type="button" aria-label="Copy FEN to clipboard">Copy</button>
+        </div>
+        <div class="button-row">
+          <button id="btn-copy-pgn" type="button" aria-label="Copy PGN to clipboard">Copy PGN</button>
+          <button id="btn-download-pgn" type="button" aria-label="Download PGN file">Download PGN</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="new-game-dialog" aria-labelledby="new-game-title">
+    <form id="new-game-form" method="dialog" class="dialog-form">
+      <h2 id="new-game-title">New Game</h2>
+      <label>
+        Play as
+        <select id="ng-color" aria-label="Choose side">
+          <option value="white">White</option>
+          <option value="black">Black</option>
+          <option value="random">Random</option>
+        </select>
+      </label>
+      <label>
+        Engine Level
+        <select id="ng-level" aria-label="Choose engine level">
+          <option value="1">Level 1 (depth 2)</option>
+          <option value="2">Level 2 (depth 4)</option>
+          <option value="3" selected>Level 3 (100 ms)</option>
+          <option value="4">Level 4 (500 ms)</option>
+          <option value="5">Level 5 (2000 ms)</option>
+        </select>
+      </label>
+      <label>
+        Custom FEN (optional)
+        <input id="ng-fen" type="text" placeholder="Leave blank for start position" aria-label="Optional custom FEN">
+      </label>
+      <div class="dialog-actions">
+        <button id="ng-cancel" type="button">Cancel</button>
+        <button id="ng-start" type="submit">Start Game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="promo-dialog" aria-labelledby="promo-title">
+    <div class="promo-box">
+      <h2 id="promo-title">Choose Promotion Piece</h2>
+      <div class="promo-choices">
+        <button type="button" data-promo="q" aria-label="Promote to Queen">♕</button>
+        <button type="button" data-promo="r" aria-label="Promote to Rook">♖</button>
+        <button type="button" data-promo="b" aria-label="Promote to Bishop">♗</button>
+        <button type="button" data-promo="n" aria-label="Promote to Knight">♘</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

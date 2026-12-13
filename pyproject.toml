@@ -20,6 +20,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
     "slow: tests that run deeper perft (> 4) or longer benchmarks",
+    "integration: tests that exercise the compiled C++ engine binary",
 ]
 addopts = "-m 'not slow'"
 
