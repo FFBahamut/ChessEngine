@@ -109,9 +109,23 @@ int run_selftest() {
     return 0;
 }
 
-int run_bench() {
+int run_bench(int argc, char** argv) {
     constexpr int BENCH_DEPTH = 6;
     chess::Searcher searcher;
+    chess::SearchOptions opts = searcher.options();
+    for (int i = 2; i < argc; ++i) {
+        std::string arg = argv[i];
+        size_t eq = arg.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = arg.substr(0, eq);
+        std::string val = arg.substr(eq + 1);
+        bool on = (val == "true" || val == "1");
+        if (key == "ReverseFutility") opts.use_reverse_futility = on;
+        else if (key == "LatePruning") opts.use_late_pruning = on;
+        else if (key == "SEE") opts.use_see = on;
+        else if (key == "Mobility") opts.use_mobility = on;
+    }
+    searcher.set_options(opts);
     chess::SearchLimits limits;
     limits.depth = BENCH_DEPTH;
 
@@ -186,13 +200,26 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "eval") {
-        std::string fen = (argc >= 3) ? join_fen(argc, argv, 2) : chess::Position::START_FEN;
+        chess::evaluate::EvalOptions eopts;
+        int fen_idx = 2;
+        while (fen_idx < argc) {
+            std::string arg = argv[fen_idx];
+            size_t eq = arg.find('=');
+            if (eq == std::string::npos) break;
+            std::string key = arg.substr(0, eq);
+            std::string val = arg.substr(eq + 1);
+            bool on = (val == "true" || val == "1");
+            if (key == "Mobility") eopts.use_mobility = on;
+            ++fen_idx;
+        }
+        std::string fen =
+            (argc > fen_idx) ? join_fen(argc, argv, fen_idx) : chess::Position::START_FEN;
         chess::Position pos;
         if (!pos.set_fen(fen)) {
             std::cerr << "Invalid FEN\n";
             return 1;
         }
-        std::cout << "Eval: " << chess::evaluate::evaluate(pos) << '\n';
+        std::cout << "Eval: " << chess::evaluate::evaluate(pos, eopts) << '\n';
         return 0;
     }
 
@@ -201,7 +228,7 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "bench") {
-        return run_bench();
+        return run_bench(argc, argv);
     }
 
     std::cerr << "Unknown command: " << cmd << '\n';

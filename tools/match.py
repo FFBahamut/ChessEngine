@@ -1,22 +1,31 @@
-"""Run a multi-game UCI match between two engines with Elo estimation and PGN output."""
+"""Run a multi-game UCI match between two engines with concurrency, SPRT, and JSONL logging."""
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import json
 import math
 import os
+import queue
+import random
 import re
 import sys
+import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 try:
+    from .sprt import SPRTResult, evaluate_sprt
     from .uci_client import UCIClient
 except ImportError:
+    from sprt import SPRTResult, evaluate_sprt
     from uci_client import UCIClient
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_ENGINE = ROOT_DIR / "engine" / "build" / "engine"
+DEFAULT_LOG_JSONL = ROOT_DIR / "logs" / "tuning.jsonl"
 
 OPENING_FENS: list[str] = [
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
@@ -57,6 +66,9 @@ class MatchSummary:
     losses: int = 0
     elo: float = 0.0
     error_margin: float = 0.0
+    llr: float | None = None
+    decision: str = "COMPLETE"
+    wall_time_s: float = 0.0
 
     @property
     def games(self) -> int:
@@ -67,6 +79,26 @@ class MatchSummary:
         if self.games == 0:
             return 0.0
         return 100.0 * (self.wins + 0.5 * self.draws) / self.games
+
+
+def load_openings(path: Path | None, seed: int | None = None) -> list[str]:
+    if path is None:
+        openings = list(OPENING_FENS)
+    else:
+        openings = []
+        for raw_line in path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            fen_part = line.split(";", 1)[0].strip()
+            if fen_part:
+                openings.append(fen_part)
+        if not openings:
+            raise ValueError(f"No openings found in {path}")
+    if seed is not None:
+        rng = random.Random(seed)
+        rng.shuffle(openings)
+    return openings
 
 
 def parse_uci_spin_ranges(uci_lines: list[str]) -> dict[str, tuple[int, int]]:
@@ -160,7 +192,7 @@ def play_single_game(
     *,
     movetime_ms: int | None = 100,
     depth: int | None = None,
-    max_plies: int = 200,
+    max_plies: int = 400,
 ) -> tuple[float, str, PGNRecord]:
     import chess  # type: ignore[import-not-found]
 
@@ -229,14 +261,80 @@ def play_single_game(
 
 def _apply_options(
     client: UCIClient,
-    options: dict[str, object] | None,
+    options: dict[str, object],
     spin_ranges: dict[str, tuple[int, int]],
 ) -> None:
-    if not options:
-        return
     for name, val in options.items():
         clamped = clamp_option_value(name, val, spin_ranges)
         client.setoption(name, clamped)
+
+
+def _merge_default_options(options: dict[str, object] | None) -> dict[str, object]:
+    merged: dict[str, object] = {"Threads": 1, "Hash": 16}
+    if options:
+        for k, v in options.items():
+            merged[k] = v
+    return merged
+
+
+@dataclass
+class _WorkerSlot:
+    c1: UCIClient
+    c2: UCIClient
+    ranges1: dict[str, tuple[int, int]]
+    ranges2: dict[str, tuple[int, int]]
+
+
+def _append_jsonl(
+    log_path: Path,
+    *,
+    engine1_path: Path,
+    engine2_path: Path,
+    opts1: dict[str, object],
+    opts2: dict[str, object],
+    movetime_ms: int | None,
+    depth: int | None,
+    concurrency: int,
+    max_games: int,
+    seed: int | None,
+    sprt_params: tuple[float, float, float, float] | None,
+    sprt_res: SPRTResult | None,
+    summary: MatchSummary,
+) -> None:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    record: dict[str, object] = {
+        "timestamp": datetime.now(UTC).isoformat(),
+        "engine1": str(engine1_path),
+        "engine2": str(engine2_path),
+        "options1": opts1,
+        "options2": opts2,
+        "movetime_ms": movetime_ms,
+        "depth": depth,
+        "concurrency": concurrency,
+        "max_games": max_games,
+        "seed": seed,
+        "games": summary.games,
+        "wins": summary.wins,
+        "draws": summary.draws,
+        "losses": summary.losses,
+        "score_pct": round(summary.score_pct, 2),
+        "elo": round(summary.elo, 2),
+        "error_margin": round(summary.error_margin, 2),
+        "llr": round(summary.llr, 4) if summary.llr is not None else None,
+        "decision": summary.decision,
+        "wall_time_s": round(summary.wall_time_s, 3),
+    }
+    if sprt_params is not None and sprt_res is not None:
+        record["sprt"] = {
+            "elo0": sprt_params[0],
+            "elo1": sprt_params[1],
+            "alpha": sprt_params[2],
+            "beta": sprt_params[3],
+            "lower_bound": round(sprt_res.lower_bound, 4),
+            "upper_bound": round(sprt_res.upper_bound, 4),
+        }
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
 
 
 def run_match(
@@ -246,68 +344,197 @@ def run_match(
     *,
     movetime_ms: int | None = 100,
     depth: int | None = None,
-    max_plies: int = 200,
+    max_plies: int = 400,
     pgn_path: Path | None = None,
     options1: dict[str, object] | None = None,
     options2: dict[str, object] | None = None,
+    openings_path: Path | None = None,
+    concurrency: int = 1,
+    seed: int | None = None,
+    sprt_params: tuple[float, float, float, float] | None = None,
+    log_jsonl_path: Path | None = None,
     verbose: bool = False,
 ) -> MatchSummary:
+    start_time = time.monotonic()
+    workers_count = min(max(1, concurrency), 4)
+    openings = load_openings(openings_path, seed=seed)
+    opts1 = _merge_default_options(options1)
+    opts2 = _merge_default_options(options2)
+
+    slots: list[_WorkerSlot] = []
+    slot_queue: queue.Queue[_WorkerSlot] = queue.Queue()
+
     wins = 0
     draws = 0
     losses = 0
-    pgn_games: list[PGNRecord] = []
+    pgn_games: list[tuple[int, PGNRecord]] = []
+    sprt_res: SPRTResult | None = None
+    decision = "COMPLETE"
 
-    with UCIClient(engine1_path) as c1, UCIClient(engine2_path) as c2:
-        spin_ranges1 = parse_uci_spin_ranges(c1.uci())
-        spin_ranges2 = parse_uci_spin_ranges(c2.uci())
+    try:
+        for _ in range(workers_count):
+            c1 = UCIClient(engine1_path)
+            c2 = UCIClient(engine2_path)
+            ranges1 = parse_uci_spin_ranges(c1.uci())
+            ranges2 = parse_uci_spin_ranges(c2.uci())
+            slot = _WorkerSlot(c1=c1, c2=c2, ranges1=ranges1, ranges2=ranges2)
+            slots.append(slot)
+            slot_queue.put(slot)
 
-        for g in range(games):
-            _apply_options(c1, options1, spin_ranges1)
-            _apply_options(c2, options2, spin_ranges2)
-            c1.isready()
-            c2.isready()
+        def run_pair(
+            pair_idx: int, fen: str, games_in_pair: int
+        ) -> list[tuple[int, float, str, bool, PGNRecord]]:
+            slot = slot_queue.get()
+            results: list[tuple[int, float, str, bool, PGNRecord]] = []
+            try:
+                for offset in range(games_in_pair):
+                    game_idx = pair_idx * 2 + offset
+                    e1_white = offset == 0
+                    _apply_options(slot.c1, opts1, slot.ranges1)
+                    _apply_options(slot.c2, opts2, slot.ranges2)
+                    slot.c1.isready()
+                    slot.c2.isready()
 
-            fen = OPENING_FENS[(g // 2) % len(OPENING_FENS)]
-            e1_white = g % 2 == 0
-            if e1_white:
-                w_score, term, pgn = play_single_game(
-                    c1, c2, fen, movetime_ms=movetime_ms, depth=depth, max_plies=max_plies
+                    if e1_white:
+                        w_score, term, pgn = play_single_game(
+                            slot.c1,
+                            slot.c2,
+                            fen,
+                            movetime_ms=movetime_ms,
+                            depth=depth,
+                            max_plies=max_plies,
+                        )
+                        e1_score = w_score
+                        pgn.headers["White"] = str(engine1_path.name)
+                        pgn.headers["Black"] = str(engine2_path.name)
+                    else:
+                        w_score, term, pgn = play_single_game(
+                            slot.c2,
+                            slot.c1,
+                            fen,
+                            movetime_ms=movetime_ms,
+                            depth=depth,
+                            max_plies=max_plies,
+                        )
+                        e1_score = 1.0 - w_score
+                        pgn.headers["White"] = str(engine2_path.name)
+                        pgn.headers["Black"] = str(engine1_path.name)
+
+                    results.append((game_idx, e1_score, term, e1_white, pgn))
+            finally:
+                slot_queue.put(slot)
+            return results
+
+        dispatched_games = 0
+        pair_idx = 0
+        in_flight: set[concurrent.futures.Future[list[tuple[int, float, str, bool, PGNRecord]]]] = (
+            set()
+        )
+        stop_dispatch = False
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers_count) as pool:
+            while dispatched_games < games and len(in_flight) < workers_count:
+                g_count = min(2, games - dispatched_games)
+                fen = openings[pair_idx % len(openings)]
+                in_flight.add(pool.submit(run_pair, pair_idx, fen, g_count))
+                dispatched_games += g_count
+                pair_idx += 1
+
+            while in_flight:
+                done, in_flight = concurrent.futures.wait(
+                    in_flight, return_when=concurrent.futures.FIRST_COMPLETED
                 )
-                e1_score = w_score
-                pgn.headers["White"] = str(engine1_path.name)
-                pgn.headers["Black"] = str(engine2_path.name)
-            else:
-                w_score, term, pgn = play_single_game(
-                    c2, c1, fen, movetime_ms=movetime_ms, depth=depth, max_plies=max_plies
-                )
-                e1_score = 1.0 - w_score
-                pgn.headers["White"] = str(engine2_path.name)
-                pgn.headers["Black"] = str(engine1_path.name)
+                for fut in done:
+                    pair_results = fut.result()
+                    for game_idx, e1_score, term, e1_white, pgn in pair_results:
+                        if e1_score == 1.0:
+                            wins += 1
+                        elif e1_score == 0.0:
+                            losses += 1
+                        else:
+                            draws += 1
+                        pgn_games.append((game_idx, pgn))
 
-            if e1_score == 1.0:
-                wins += 1
-            elif e1_score == 0.0:
-                losses += 1
-            else:
-                draws += 1
-            pgn_games.append(pgn)
+                        if verbose:
+                            played = wins + draws + losses
+                            color_str = "W" if e1_white else "B"
+                            print(
+                                f"Game {played}/{games} ({color_str}): {e1_score:.1f} ({term}) "
+                                f"[+{wins} ={draws} -{losses}]",
+                                flush=True,
+                            )
 
-            if verbose:
-                color_str = "W" if e1_white else "B"
-                print(
-                    f"Game {g + 1}/{games} ({color_str}): {e1_score:.1f} ({term}) "
-                    f"[+{wins} ={draws} -{losses}]",
-                    flush=True,
-                )
+                    if sprt_params is not None:
+                        elo0, elo1, alpha, beta = sprt_params
+                        sprt_res = evaluate_sprt(
+                            wins, draws, losses, elo0=elo0, elo1=elo1, alpha=alpha, beta=beta
+                        )
+                        if sprt_res.decision in ("ACCEPT", "REJECT"):
+                            decision = sprt_res.decision
+                            stop_dispatch = True
+                        else:
+                            stop_dispatch = False
+
+                while (
+                    not stop_dispatch
+                    and dispatched_games < games
+                    and len(in_flight) < workers_count
+                ):
+                    g_count = min(2, games - dispatched_games)
+                    fen = openings[pair_idx % len(openings)]
+                    in_flight.add(pool.submit(run_pair, pair_idx, fen, g_count))
+                    dispatched_games += g_count
+                    pair_idx += 1
+    finally:
+        for slot in slots:
+            slot.c1.close()
+            slot.c2.close()
+
+    if sprt_params is not None:
+        elo0, elo1, alpha, beta = sprt_params
+        sprt_res = evaluate_sprt(
+            wins, draws, losses, elo0=elo0, elo1=elo1, alpha=alpha, beta=beta
+        )
+        decision = sprt_res.decision if sprt_res.decision != "CONTINUE" else "INCONCLUSIVE"
 
     if pgn_path is not None:
         pgn_path.parent.mkdir(parents=True, exist_ok=True)
+        pgn_games.sort(key=lambda item: item[0])
         with pgn_path.open("w", encoding="utf-8") as fh:
-            for pgn in pgn_games:
+            for _, pgn in pgn_games:
                 fh.write(pgn.format() + "\n\n")
 
     elo, margin = elo_and_margin(wins, draws, losses)
-    return MatchSummary(wins=wins, draws=draws, losses=losses, elo=elo, error_margin=margin)
+    wall_time_s = time.monotonic() - start_time
+    summary = MatchSummary(
+        wins=wins,
+        draws=draws,
+        losses=losses,
+        elo=elo,
+        error_margin=margin,
+        llr=sprt_res.llr if sprt_res is not None else None,
+        decision=decision,
+        wall_time_s=wall_time_s,
+    )
+
+    if log_jsonl_path is not None:
+        _append_jsonl(
+            log_jsonl_path,
+            engine1_path=engine1_path,
+            engine2_path=engine2_path,
+            opts1=opts1,
+            opts2=opts2,
+            movetime_ms=None if depth is not None else movetime_ms,
+            depth=depth,
+            concurrency=workers_count,
+            max_games=games,
+            seed=seed,
+            sprt_params=sprt_params,
+            sprt_res=sprt_res,
+            summary=summary,
+        )
+
+    return summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -319,10 +546,33 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--engine2", type=Path, required=True)
     parser.add_argument("--games", type=int, default=20)
+    parser.add_argument(
+        "--max-games",
+        type=int,
+        default=None,
+        help="Maximum games to play (overrides --games when provided)",
+    )
     parser.add_argument("--movetime", type=int, default=100)
     parser.add_argument("--depth", type=int, default=None)
-    parser.add_argument("--max-plies", type=int, default=200)
+    parser.add_argument("--max-plies", type=int, default=400)
     parser.add_argument("--pgn", type=Path, default=None)
+    parser.add_argument("--openings", type=Path, default=None, help="EPD/FEN openings file")
+    parser.add_argument("--concurrency", type=int, default=1, help="Worker count (1..4)")
+    parser.add_argument("--seed", type=int, default=None, help="Seed for opening order shuffle")
+    parser.add_argument(
+        "--sprt",
+        nargs=4,
+        type=float,
+        default=None,
+        metavar=("ELO0", "ELO1", "ALPHA", "BETA"),
+        help="Enable SPRT early stopping: ELO0 ELO1 ALPHA BETA",
+    )
+    parser.add_argument(
+        "--log-jsonl",
+        type=Path,
+        default=DEFAULT_LOG_JSONL,
+        help="JSONL path to append run summary",
+    )
     parser.add_argument(
         "--my-option",
         action="append",
@@ -342,23 +592,32 @@ def main(argv: list[str] | None = None) -> int:
 
     options1 = parse_option_args(args.my_option)
     options2 = parse_option_args(args.opp_option)
+    max_games = args.max_games if args.max_games is not None else args.games
+    sprt_params = tuple(args.sprt) if args.sprt is not None else None
 
     summary = run_match(
         args.engine1,
         args.engine2,
-        games=args.games,
+        games=max_games,
         movetime_ms=None if args.depth is not None else args.movetime,
         depth=args.depth,
         max_plies=args.max_plies,
         pgn_path=args.pgn,
         options1=options1 or None,
         options2=options2 or None,
+        openings_path=args.openings,
+        concurrency=args.concurrency,
+        seed=args.seed,
+        sprt_params=sprt_params,  # type: ignore[arg-type]
+        log_jsonl_path=args.log_jsonl,
         verbose=not args.quiet,
     )
+    llr_str = f"{summary.llr:.3f}" if summary.llr is not None else "N/A"
     print(
         f"Games: {summary.games} | W/D/L: {summary.wins}/{summary.draws}/{summary.losses} | "
         f"Score: {summary.score_pct:.1f}% | "
-        f"Elo: {summary.elo:+.1f} +/- {summary.error_margin:.1f}"
+        f"Elo: {summary.elo:+.1f} +/- {summary.error_margin:.1f} | "
+        f"LLR: {llr_str} | Decision: {summary.decision} | Time: {summary.wall_time_s:.1f}s"
     )
     return 0
 

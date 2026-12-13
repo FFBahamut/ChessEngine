@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bitboard.hpp"
+#include "evaluate.hpp"
 #include "movegen.hpp"
 #include "position.hpp"
 #include "timeman.hpp"
@@ -18,6 +19,11 @@ struct SearchOptions {
     bool use_null_move = true;
     bool use_lmr = true;
     bool use_aspiration = true;
+    bool use_reverse_futility = true;
+    bool use_late_pruning = true;
+    bool use_see = true;
+    bool use_mobility = true;
+    bool use_king_safety = false;
     int hash_mb = 16;
     int threads = 1;
 };
@@ -54,6 +60,10 @@ private:
     static void pick_move(MoveList& list, std::array<int, 256>& scores, int index);
     static bool has_non_pawn_material(const Position& pos, Color c);
     static int mvv_lva_score(const Position& pos, Move m);
+    static int static_exchange_eval(const Position& pos, Move m);
+    evaluate::EvalOptions eval_options() const {
+        return {options_.use_mobility, false};
+    }
 
     TranspositionTable tt_;
     TimeManager timeman_;

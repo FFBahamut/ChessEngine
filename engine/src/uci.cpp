@@ -133,6 +133,18 @@ void handle_setoption(Searcher& searcher, const std::vector<std::string>& tokens
     } else if (name == "aspiration") {
         if (value == "true" || value == "1") opts.use_aspiration = true;
         else if (value == "false" || value == "0") opts.use_aspiration = false;
+    } else if (name == "reversefutility") {
+        if (value == "true" || value == "1") opts.use_reverse_futility = true;
+        else if (value == "false" || value == "0") opts.use_reverse_futility = false;
+    } else if (name == "latepruning") {
+        if (value == "true" || value == "1") opts.use_late_pruning = true;
+        else if (value == "false" || value == "0") opts.use_late_pruning = false;
+    } else if (name == "see") {
+        if (value == "true" || value == "1") opts.use_see = true;
+        else if (value == "false" || value == "0") opts.use_see = false;
+    } else if (name == "mobility") {
+        if (value == "true" || value == "1") opts.use_mobility = true;
+        else if (value == "false" || value == "0") opts.use_mobility = false;
     }
     searcher.set_options(opts);
 }
@@ -210,6 +222,11 @@ void loop() {
                       << "option name NullMove type check default true\n"
                       << "option name LMR type check default true\n"
                       << "option name Aspiration type check default true\n"
+                      << "option name ReverseFutility type check default true\n"
+                      << "option name LatePruning type check default true\n"
+                      << "option name SEE type check default true\n"
+                      << "option name Mobility type check default true\n"
+                      << "option name KingSafety type check default false\n"
                       << "uciok\n"
                       << std::flush;
         } else if (cmd == "isready") {

@@ -1,5 +1,6 @@
 #include "search.hpp"
 
+#include "attacks.hpp"
 #include "evaluate.hpp"
 #include "movegen.hpp"
 
@@ -73,6 +74,71 @@ int Searcher::mvv_lva_score(const Position& pos, Move m) {
     return PIECE_VALUES[victim] * 16 - PIECE_VALUES[attacker];
 }
 
+int Searcher::static_exchange_eval(const Position& pos, Move m) {
+    Square from = move_from(m);
+    Square to = move_to(m);
+    MoveFlag flag = move_flag(m);
+
+    Piece victim_p = pos.piece_on(to);
+    PieceType victim_pt = (flag == MOVE_EN_PASSANT) ? PAWN : piece_type(victim_p);
+    PieceType attacker_pt =
+        (flag == MOVE_PROMOTION) ? move_promo(m) : piece_type(pos.piece_on(from));
+
+    int gain[32]{};
+    gain[0] = (flag == MOVE_PROMOTION)
+                  ? (PIECE_VALUES[victim_pt] + PIECE_VALUES[move_promo(m)] - PIECE_VALUES[PAWN])
+                  : PIECE_VALUES[victim_pt];
+
+    Bitboard occ = pos.pieces() ^ square_bb(from);
+    if (flag == MOVE_EN_PASSANT) {
+        Square cap_sq = make_square(file_of(to), rank_of(from));
+        occ ^= square_bb(cap_sq);
+    }
+
+    Bitboard diag_sliders = pos.pieces(BISHOP) | pos.pieces(QUEEN);
+    Bitboard ortho_sliders = pos.pieces(ROOK) | pos.pieces(QUEEN);
+    Bitboard attackers = (pos.attackers_to(to, WHITE, occ) | pos.attackers_to(to, BLACK, occ)) & occ;
+
+    Color side = ~pos.side_to_move();
+    int d = 0;
+
+    while (d < 31) {
+        Bitboard side_att = attackers & pos.pieces(side);
+        if (!side_att) {
+            break;
+        }
+        ++d;
+        gain[d] = PIECE_VALUES[attacker_pt] - gain[d - 1];
+
+        PieceType next_pt = NO_PIECE_TYPE;
+        for (int pt = PAWN; pt <= KING; ++pt) {
+            Bitboard bb = side_att & pos.pieces(side, PieceType(pt));
+            if (bb) {
+                Square sq = lsb(bb);
+                occ ^= square_bb(sq);
+                next_pt = PieceType(pt);
+                break;
+            }
+        }
+        attacker_pt = next_pt;
+
+        if (next_pt == PAWN || next_pt == BISHOP || next_pt == QUEEN) {
+            attackers |= attacks::bishop_attacks(to, occ) & diag_sliders;
+        }
+        if (next_pt == ROOK || next_pt == QUEEN) {
+            attackers |= attacks::rook_attacks(to, occ) & ortho_sliders;
+        }
+        attackers &= occ;
+        side = ~side;
+    }
+
+    while (d > 0) {
+        gain[d - 1] = -std::max(-gain[d - 1], gain[d]);
+        --d;
+    }
+    return gain[0];
+}
+
 void Searcher::score_moves(const Position& pos, const MoveList& list, Move tt_move, int ply,
                            std::array<int, 256>& scores) const {
     Color us = pos.side_to_move();
@@ -91,7 +157,13 @@ void Searcher::score_moves(const Position& pos, const MoveList& list, Move tt_mo
             }
             scores[i] = s;
         } else if (is_cap) {
-            scores[i] = 100000 + mvv_lva_score(pos, m);
+            if (options_.use_see) {
+                int see = static_exchange_eval(pos, m);
+                scores[i] = (see >= 0) ? (100000 + see * 16 + mvv_lva_score(pos, m) / 16)
+                                       : (-1000 + see);
+            } else {
+                scores[i] = 100000 + mvv_lva_score(pos, m);
+            }
         } else if (ply < MAX_SEARCH_PLY && m == killers_[ply][0]) {
             scores[i] = 80000;
         } else if (ply < MAX_SEARCH_PLY && m == killers_[ply][1]) {
@@ -124,7 +196,7 @@ int Searcher::qsearch(Position& pos, int ply, int alpha, int beta) {
     seldepth_ = std::max(seldepth_, ply);
 
     if (ply >= MAX_SEARCH_PLY - 1) {
-        return evaluate::evaluate(pos);
+        return evaluate::evaluate(pos, eval_options());
     }
 
     if (pos.is_fifty_move_draw() || pos.is_insufficient_material() || pos.is_repetition(2)) {
@@ -133,7 +205,7 @@ int Searcher::qsearch(Position& pos, int ply, int alpha, int beta) {
 
     bool in_check = pos.in_check();
     if (!in_check) {
-        int stand_pat = evaluate::evaluate(pos);
+        int stand_pat = evaluate::evaluate(pos, eval_options());
         if (stand_pat >= beta) {
             return stand_pat;
         }
@@ -158,6 +230,9 @@ int Searcher::qsearch(Position& pos, int ply, int alpha, int beta) {
     for (int i = 0; i < moves.size(); ++i) {
         pick_move(moves, scores, i);
         Move m = moves[i];
+        if (options_.use_see && !in_check && move_flag(m) != MOVE_PROMOTION && scores[i] < 0) {
+            continue;
+        }
 
         pos.make_move(m);
         ++nodes_;
@@ -200,7 +275,7 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, bo
     }
 
     if (ply >= MAX_SEARCH_PLY - 1) {
-        return evaluate::evaluate(pos);
+        return evaluate::evaluate(pos, eval_options());
     }
 
     bool in_check = pos.in_check();
@@ -227,6 +302,26 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, bo
             if (tte.bound == BOUND_UPPER && tt_score <= alpha) {
                 return tt_score;
             }
+        }
+    }
+
+    int static_eval = 0;
+    bool have_static_eval = false;
+    auto get_static_eval = [&]() -> int {
+        if (!have_static_eval) {
+            static_eval = evaluate::evaluate(pos, eval_options());
+            have_static_eval = true;
+        }
+        return static_eval;
+    };
+
+    if (options_.use_reverse_futility && ply > 0 && !pv_node && !in_check && depth <= 6 &&
+        std::abs(beta) < SCORE_MATE - MAX_MATE_PLY &&
+        has_non_pawn_material(pos, pos.side_to_move())) {
+        int eval = get_static_eval();
+        int margin = 85 * depth;
+        if (eval - margin >= beta) {
+            return eval;
         }
     }
 
@@ -258,6 +353,12 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, bo
     Move best_move = MOVE_NONE;
     Color us = pos.side_to_move();
 
+    bool can_late_prune = options_.use_late_pruning && ply > 0 && !pv_node && !in_check &&
+                          depth <= 4 && std::abs(alpha) < SCORE_MATE - MAX_MATE_PLY;
+    int futility_eval = can_late_prune ? (get_static_eval() + 100 * depth + 50) : 0;
+    int lmp_limit = 3 + depth * depth;
+    int quiet_moves_seen = 0;
+
     for (int i = 0; i < moves.size(); ++i) {
         pick_move(moves, scores, i);
         Move m = moves[i];
@@ -267,8 +368,20 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, bo
         bool is_quiet = !is_cap && (flag != MOVE_PROMOTION);
 
         pos.make_move(m);
-        ++nodes_;
         bool gives_check = pos.in_check();
+
+        if (can_late_prune && i > 0 && is_quiet && !gives_check &&
+            best_score > -SCORE_MATE + MAX_MATE_PLY) {
+            if (quiet_moves_seen >= lmp_limit || futility_eval <= alpha) {
+                ++quiet_moves_seen;
+                pos.unmake_move();
+                continue;
+            }
+        }
+        if (is_quiet) {
+            ++quiet_moves_seen;
+        }
+        ++nodes_;
 
         int score = 0;
         if (i == 0) {

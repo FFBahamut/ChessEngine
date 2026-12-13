@@ -10,10 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 try:
-    from .match import OPENING_FENS, play_single_game
     from .uci_client import UCIClient
 except ImportError:
-    from match import OPENING_FENS, play_single_game
     from uci_client import UCIClient
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -99,6 +97,11 @@ def run_sprt_match(
     movetime_ms: int | None = 50,
     depth: int | None = None,
 ) -> SPRTResult:
+    try:
+        from .match import OPENING_FENS, play_single_game
+    except ImportError:
+        from match import OPENING_FENS, play_single_game
+
     wins = 0
     draws = 0
     losses = 0

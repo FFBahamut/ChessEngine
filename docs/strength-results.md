@@ -1,6 +1,7 @@
 # Strength Ladder Results vs Stockfish
 
 - **Date**: 2026-12-13
+- **Tested Version**: Original baseline (`v0`, commit `7e281b7`); later tuning produced `v4` (see [docs/tuning-log.md](tuning-log.md))
 - **Opponent**: Stockfish 19 (`UCI_LimitStrength=true`, `UCI_Elo` range `1320`–`3190`)
 - **CPU**: Apple M4 (`sysctl -n machdep.cpu.brand_string`)
 - **Engine Build**: `Apple clang version 21.0.0 (clang-2100.4.1.1)`, C++17 `-O3` (`make -C engine`, no git commit)

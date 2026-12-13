@@ -165,6 +165,17 @@ constexpr int ROOK_OPEN_FILE_EG = 15;
 constexpr int ROOK_SEMI_OPEN_FILE_MG = 10;
 constexpr int ROOK_SEMI_OPEN_FILE_EG = 8;
 
+constexpr int KNIGHT_MOB_MG[9] = {-24, -14, -6, 0, 6, 11, 16, 20, 23};
+constexpr int KNIGHT_MOB_EG[9] = {-26, -16, -7, 0, 7, 13, 18, 22, 25};
+constexpr int BISHOP_MOB_MG[14] = {-24, -14, -7, -1, 4, 9, 14, 18, 22, 25, 28, 30, 32, 34};
+constexpr int BISHOP_MOB_EG[14] = {-26, -16, -8, -2, 4, 10, 15, 20, 24, 28, 31, 34, 36, 38};
+constexpr int ROOK_MOB_MG[15] = {-20, -12, -6, -2, 2, 5, 9, 12, 15, 18, 21, 23, 25, 27, 29};
+constexpr int ROOK_MOB_EG[15] = {-24, -14, -7, -2, 3, 8, 13, 17, 21, 25, 28, 31, 33, 35, 37};
+constexpr int QUEEN_MOB_MG = 2;
+constexpr int QUEEN_MOB_EG = 3;
+constexpr int QUEEN_MOB_OFFSET_MG = -14;
+constexpr int QUEEN_MOB_OFFSET_EG = -20;
+
 struct EvalTables {
     std::array<std::array<Bitboard, SQUARE_NB>, COLOR_NB> passed_masks{};
     std::array<Bitboard, 8> adjacent_files{};
@@ -231,11 +242,16 @@ void pst_for_piece(PieceType pt, Square rel_sq, int& mg, int& eg) {
     }
 }
 
-void score_side(const Position& pos, Color c, int& mg, int& eg) {
+void score_side(const Position& pos, Color c, const EvalOptions& opts, int& mg, int& eg) {
     Color them = ~c;
     Bitboard our_pawns = pos.pieces(c, PAWN);
     Bitboard their_pawns = pos.pieces(them, PAWN);
     Bitboard all_pawns = our_pawns | their_pawns;
+    Bitboard occ = pos.pieces();
+
+    Bitboard enemy_pawn_att = (them == WHITE) ? (shift_ne(their_pawns) | shift_nw(their_pawns))
+                                              : (shift_se(their_pawns) | shift_sw(their_pawns));
+    Bitboard mobility_area = ~(pos.pieces(c) | enemy_pawn_att);
 
     // Pawns
     Bitboard pawns = our_pawns;
@@ -273,6 +289,11 @@ void score_side(const Position& pos, Color c, int& mg, int& eg) {
         mg += MG_VALUE[KNIGHT];
         eg += EG_VALUE[KNIGHT];
         pst_for_piece(KNIGHT, relative_square(c, s), mg, eg);
+        if (opts.use_mobility) {
+            int mob = popcount(attacks::knight_attacks(s) & mobility_area);
+            mg += KNIGHT_MOB_MG[mob];
+            eg += KNIGHT_MOB_EG[mob];
+        }
     }
 
     // Bishops
@@ -287,6 +308,11 @@ void score_side(const Position& pos, Color c, int& mg, int& eg) {
         mg += MG_VALUE[BISHOP];
         eg += EG_VALUE[BISHOP];
         pst_for_piece(BISHOP, relative_square(c, s), mg, eg);
+        if (opts.use_mobility) {
+            int mob = popcount(attacks::bishop_attacks(s, occ) & mobility_area);
+            mg += BISHOP_MOB_MG[mob];
+            eg += BISHOP_MOB_EG[mob];
+        }
     }
 
     // Rooks
@@ -305,6 +331,11 @@ void score_side(const Position& pos, Color c, int& mg, int& eg) {
             mg += ROOK_SEMI_OPEN_FILE_MG;
             eg += ROOK_SEMI_OPEN_FILE_EG;
         }
+        if (opts.use_mobility) {
+            int mob = popcount(attacks::rook_attacks(s, occ) & mobility_area);
+            mg += ROOK_MOB_MG[mob];
+            eg += ROOK_MOB_EG[mob];
+        }
     }
 
     // Queens
@@ -314,6 +345,11 @@ void score_side(const Position& pos, Color c, int& mg, int& eg) {
         mg += MG_VALUE[QUEEN];
         eg += EG_VALUE[QUEEN];
         pst_for_piece(QUEEN, relative_square(c, s), mg, eg);
+        if (opts.use_mobility) {
+            int mob = popcount(attacks::queen_attacks(s, occ) & mobility_area);
+            mg += mob * QUEEN_MOB_MG + QUEEN_MOB_OFFSET_MG;
+            eg += mob * QUEEN_MOB_EG + QUEEN_MOB_OFFSET_EG;
+        }
     }
 
     // King
@@ -325,11 +361,11 @@ void score_side(const Position& pos, Color c, int& mg, int& eg) {
 
 }  // namespace
 
-int evaluate(const Position& pos) {
+int evaluate(const Position& pos, const EvalOptions& opts) {
     int w_mg = 0, w_eg = 0;
     int b_mg = 0, b_eg = 0;
-    score_side(pos, WHITE, w_mg, w_eg);
-    score_side(pos, BLACK, b_mg, b_eg);
+    score_side(pos, WHITE, opts, w_mg, w_eg);
+    score_side(pos, BLACK, opts, b_mg, b_eg);
 
     int mg = w_mg - b_mg;
     int eg = w_eg - b_eg;
@@ -337,6 +373,10 @@ int evaluate(const Position& pos) {
     int phase = std::clamp(pos.game_phase(), 0, MAX_PHASE);
     int score = (mg * phase + eg * (MAX_PHASE - phase)) / MAX_PHASE;
     return (pos.side_to_move() == WHITE) ? score : -score;
+}
+
+int evaluate(const Position& pos) {
+    return evaluate(pos, EvalOptions{});
 }
 
 }  // namespace chess::evaluate

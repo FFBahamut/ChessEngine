@@ -2,6 +2,7 @@
 
 __all__ = [
     "bench",
+    "make_openings",
     "match",
     "perft_check",
     "play",

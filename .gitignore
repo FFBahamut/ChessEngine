@@ -7,6 +7,8 @@ __pycache__/
 engine/build/
 engine/build-debug/
 engine/build-asan/
+engine/build-baselines/
+experiments/
 *.o
 *.dSYM/
 *.dSYM

@@ -130,6 +130,9 @@ def test_match_applies_options_before_each_game(monkeypatch: pytest.MonkeyPatch)
         def __exit__(self, *args: object) -> None:
             return None
 
+        def close(self) -> None:
+            return None
+
         def uci(self) -> list[str]:
             return [
                 "option name Threads type spin default 1 min 1 max 16",
@@ -161,5 +164,124 @@ def test_match_applies_options_before_each_game(monkeypatch: pytest.MonkeyPatch)
     assert sent_options.count(("my_engine", "Threads", 1)) == 2
     assert sent_options.count(("my_engine", "Hash", "16")) == 2
     assert sent_options.count(("opp_engine", "Threads", 1)) == 2
+    assert sent_options.count(("opp_engine", "Hash", 16)) == 2
     assert sent_options.count(("opp_engine", "UCI_Elo", 1320)) == 2
     assert len(ready_calls) == 4
+
+
+def test_make_openings_determinism_count_and_uniqueness() -> None:
+    from tools.make_openings import generate_openings
+
+    # Deterministic dummy eval returning alternating in-range and out-of-range scores
+    calls = 0
+
+    def fake_eval(fen: str) -> int:
+        nonlocal calls
+        calls += 1
+        return 50 if (calls % 3 != 0) else 200
+
+    res1 = generate_openings(count=25, plies=8, max_abs_eval=120, seed=99, eval_fn=fake_eval)
+    calls = 0
+    res2 = generate_openings(count=25, plies=8, max_abs_eval=120, seed=99, eval_fn=fake_eval)
+
+    assert len(res1) == 25
+    assert res1 == res2
+    assert len(set(" ".join(f.split()[:4]) for f in res1)) == 25
+
+
+def test_match_sprt_early_stop_colour_pairs_and_jsonl(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+
+    from tools import match as match_mod
+
+    openings_file = tmp_path / "openings.epd"
+    fens = [
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    ]
+    openings_file.write_text("\n".join(fens) + "\n", encoding="utf-8")
+
+    class FakeClient:
+        def __init__(self, path: Path) -> None:
+            self.tag = str(path)
+
+        def __enter__(self) -> FakeClient:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+        def uci(self) -> list[str]:
+            return ["uciok"]
+
+        def setoption(self, name: str, value: object) -> None:
+            return None
+
+        def isready(self) -> None:
+            return None
+
+    played_pairs: list[tuple[str, str, str]] = []
+
+    def fake_play(
+        white_client: FakeClient,
+        black_client: FakeClient,
+        opening_fen: str,
+        **kwargs: object,
+    ) -> tuple[float, str, match_mod.PGNRecord]:
+        played_pairs.append((white_client.tag, black_client.tag, opening_fen))
+        w_score = 1.0 if white_client.tag == "eng1" else 0.0
+        return w_score, "checkmate", match_mod.PGNRecord()
+
+    monkeypatch.setattr(match_mod, "UCIClient", FakeClient)
+    monkeypatch.setattr(match_mod, "play_single_game", fake_play)
+
+    jsonl_accept = tmp_path / "tuning.jsonl"
+    acc = match_mod.run_match(
+        Path("eng1"),
+        Path("eng2"),
+        games=500,
+        openings_path=openings_file,
+        concurrency=1,
+        sprt_params=(0.0, 10.0, 0.05, 0.05),
+        log_jsonl_path=jsonl_accept,
+    )
+    assert acc.decision == "ACCEPT"
+    assert acc.games < 500
+    assert acc.games % 2 == 0
+    # Verify colour-swapped pairs share the same opening FEN
+    for i in range(0, len(played_pairs), 2):
+        w1, b1, fen1 = played_pairs[i]
+        w2, b2, fen2 = played_pairs[i + 1]
+        assert w1 == "eng1" and b1 == "eng2"
+        assert w2 == "eng2" and b2 == "eng1"
+        assert fen1 == fen2
+
+    # Verify INCONCLUSIVE when max_games reached without hitting bounds
+    played_pairs.clear()
+    monkeypatch.setattr(
+        match_mod,
+        "play_single_game",
+        lambda w, b, fen, **kw: (0.5, "draw", match_mod.PGNRecord()),
+    )
+    inc = match_mod.run_match(
+        Path("eng1"),
+        Path("eng2"),
+        games=6,
+        openings_path=openings_file,
+        concurrency=2,
+        sprt_params=(0.0, 10.0, 0.05, 0.05),
+        log_jsonl_path=jsonl_accept,
+    )
+    assert inc.decision == "INCONCLUSIVE"
+    assert inc.games == 6
+
+    lines = [json.loads(line) for line in jsonl_accept.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 2
+    assert lines[0]["decision"] == "ACCEPT"
+    assert lines[1]["decision"] == "INCONCLUSIVE"
+    assert lines[1]["concurrency"] == 2

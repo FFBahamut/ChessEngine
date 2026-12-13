@@ -47,7 +47,7 @@ clean:
 	find . -name '*.dSYM' -exec rm -rf {} +
 
 distclean:
-	rm -rf build build-debug build-asan
+	rm -rf build build-debug build-asan build-baselines
 	find . -name '*.o' -delete
 	find . -name '*.d' -delete
 	find . -name '*.dSYM' -exec rm -rf {} +
