@@ -13,6 +13,13 @@
   --sq-check: #e05353;
   --dot: rgba(20, 25, 30, 0.25);
   --danger: #b91c1c;
+  --piece-font: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif;
+  --piece-white-fill: #ffffff;
+  --piece-white-stroke: #1b2028;
+  --piece-white-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --piece-black-fill: #14171c;
+  --piece-black-stroke: rgba(255, 255, 255, 0.45);
+  --piece-black-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,6 +38,12 @@
     --sq-check: #d94848;
     --dot: rgba(15, 20, 25, 0.35);
     --danger: #f87171;
+    --piece-white-fill: #f8fafc;
+    --piece-white-stroke: #11151c;
+    --piece-white-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    --piece-black-fill: #12151a;
+    --piece-black-stroke: rgba(255, 255, 255, 0.55);
+    --piece-black-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -94,7 +107,22 @@ body {
 .topbar-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.sound-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sound-controls input[type="range"] {
+  width: 84px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
 }
 
 button,
@@ -269,19 +297,33 @@ button:disabled {
   pointer-events: none;
 }
 
-.piece-glyph {
+.piece-glyph,
+.drag-ghost {
   position: relative;
   z-index: 1;
+  font-family: var(--piece-font);
+  paint-order: stroke fill;
+}
+
+.drag-ghost {
+  position: fixed;
+  top: -200px;
+  left: -200px;
+  font-size: 2.5rem;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .piece-white {
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  color: var(--piece-white-fill);
+  -webkit-text-stroke: 1.2px var(--piece-white-stroke);
+  text-shadow: var(--piece-white-shadow);
 }
 
 .piece-black {
-  color: #14171c;
-  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.35);
+  color: var(--piece-black-fill);
+  -webkit-text-stroke: 0.7px var(--piece-black-stroke);
+  text-shadow: var(--piece-black-shadow);
 }
 
 .coord-rank,
@@ -432,6 +474,8 @@ dialog::backdrop {
 }
 
 .promo-choices button {
+  font-family: var(--piece-font);
+  paint-order: stroke fill;
   font-size: 2rem;
   padding: 0.5rem;
 }

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import shutil
+import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import chess
+import pytest
 from fastapi.testclient import TestClient
 
 from web.app import CSP_HEADER, create_app
@@ -305,3 +309,65 @@ def test_security_headers_origin_rejection_and_static() -> None:
             content = fpath.read_text(encoding="utf-8")
             assert "http://" not in content, f"Forbidden http:// in {fpath.name}"
             assert "https://" not in content, f"Forbidden https:// in {fpath.name}"
+
+
+def test_solid_chess_glyphs_and_vs15() -> None:
+    static_dir = Path(__file__).resolve().parent.parent / "web" / "static"
+    for fname in ("app.js", "index.html", "style.css"):
+        text = (static_dir / fname).read_text(encoding="utf-8")
+        # No hollow glyphs U+2654..U+2659 (literal or escaped)
+        assert not re.search(r"[\u2654-\u2659]|\\u265[4-9]|&#x265[4-9]", text, re.IGNORECASE), (
+            f"Hollow chess glyph found in {fname}"
+        )
+        # Every literal solid glyph U+265A..U+265F must be followed by U+FE0E
+        for m in re.finditer(r"[\u265A-\u265F]", text):
+            nxt = text[m.end() : m.end() + 1]
+            assert nxt == "\uFE0E", f"Solid glyph without U+FE0E in {fname} at offset {m.start()}"
+        # Every escaped solid glyph \u265A..\u265F must be followed by \uFE0E
+        for m in re.finditer(r"\\u265[a-fA-F]", text):
+            nxt = text[m.end() : m.end() + 6]
+            assert nxt.lower() == "\\ufe0e", (
+                f"Escaped solid glyph without \\uFE0E in {fname} at offset {m.start()}"
+            )
+
+
+def test_sounds_js_served_and_sound_controls() -> None:
+    client, _, _ = _make_client()
+    with client:
+        idx = client.get("/")
+        assert idx.status_code == 200
+        assert 'aria-label="Sound on/off"' in idx.text
+        assert 'id="sound-volume"' in idx.text
+
+        res = client.get("/static/sounds.js")
+        assert res.status_code == 200
+        assert "javascript" in res.headers.get("content-type", "").lower()
+        assert res.headers["content-security-policy"] == CSP_HEADER
+        assert res.headers["x-content-type-options"] == "nosniff"
+        assert res.headers["referrer-policy"] == "no-referrer"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not found on PATH")
+def test_classify_san_with_node() -> None:
+    sounds_path = Path(__file__).resolve().parent.parent / "web" / "static" / "sounds.js"
+    script = (
+        f"const {{ classifySan }} = require({str(sounds_path)!r});\n"
+        "const cases = [\n"
+        '  ["e4", "move"],\n'
+        '  ["exd5", "capture"],\n'
+        '  ["O-O", "castle"],\n'
+        '  ["O-O-O", "castle"],\n'
+        '  ["Qh5+", "check"],\n'
+        '  ["Qh7#", "gameEnd"],\n'
+        '  ["e8=Q", "promote"],\n'
+        '  ["exd8=Q+", "check"],\n'
+        "];\n"
+        "for (const [san, expected] of cases) {\n"
+        "  const got = classifySan(san);\n"
+        "  if (got !== expected) {\n"
+        '    throw new Error(`${san}: expected ${expected}, got ${got}`);\n'
+        "  }\n"
+        "}\n"
+    )
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr

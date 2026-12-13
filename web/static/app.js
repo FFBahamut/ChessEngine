@@ -2,19 +2,26 @@
   "use strict";
 
   const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const SOLID_PAWN = "\u265F\uFE0E";
+  const SOLID_KNIGHT = "\u265E\uFE0E";
+  const SOLID_BISHOP = "\u265D\uFE0E";
+  const SOLID_ROOK = "\u265C\uFE0E";
+  const SOLID_QUEEN = "\u265B\uFE0E";
+  const SOLID_KING = "\u265A\uFE0E";
+
   const PIECE_GLYPHS = {
-    P: "\u2659",
-    N: "\u2658",
-    B: "\u2657",
-    R: "\u2656",
-    Q: "\u2655",
-    K: "\u2654",
-    p: "\u265F",
-    n: "\u265E",
-    b: "\u265D",
-    r: "\u265C",
-    q: "\u265B",
-    k: "\u265A",
+    P: SOLID_PAWN,
+    N: SOLID_KNIGHT,
+    B: SOLID_BISHOP,
+    R: SOLID_ROOK,
+    Q: SOLID_QUEEN,
+    K: SOLID_KING,
+    p: SOLID_PAWN,
+    n: SOLID_KNIGHT,
+    b: SOLID_BISHOP,
+    r: SOLID_ROOK,
+    q: SOLID_QUEEN,
+    k: SOLID_KING,
   };
 
   const PIECE_NAMES = {
@@ -649,11 +656,27 @@
           }`;
           glyph.textContent = PIECE_GLYPHS[piece];
           glyph.draggable = true;
+          let activeGhost = null;
           glyph.addEventListener("dragstart", (ev) => {
             if (ev.dataTransfer) {
               ev.dataTransfer.setData("text/plain", name);
+              if (typeof ev.dataTransfer.setDragImage === "function") {
+                activeGhost = document.createElement("span");
+                activeGhost.className = `drag-ghost ${
+                  pieceColor(piece) === "w" ? "piece-white" : "piece-black"
+                }`;
+                activeGhost.textContent = glyph.textContent;
+                document.body.appendChild(activeGhost);
+                ev.dataTransfer.setDragImage(activeGhost, 24, 24);
+              }
             }
             selectSquare(name);
+          });
+          glyph.addEventListener("dragend", () => {
+            if (activeGhost) {
+              activeGhost.remove();
+              activeGhost = null;
+            }
           });
           cell.appendChild(glyph);
         }
@@ -664,7 +687,7 @@
           ev.preventDefault();
           const fromSq = ev.dataTransfer ? ev.dataTransfer.getData("text/plain") : "";
           if (fromSq && fromSq !== name) {
-            tryMove(fromSq, name);
+            tryMove(fromSq, name, { isDrop: true });
           }
         });
 
@@ -765,15 +788,23 @@
     selectSquare(sq);
   }
 
-  function tryMove(fromSq, toSq) {
+  function tryMove(fromSq, toSq, opts) {
     const legal = generateLegalMoves(state.fen).filter(
       (m) => sqName(m.from) === fromSq && sqName(m.to) === toSq
     );
     if (legal.length === 0) {
+      if (opts && opts.isDrop && !state.analysisMode && window.ChessSounds) {
+        window.ChessSounds.play("illegal");
+      }
       selectSquare(toSq);
       return;
     }
     if (legal.some((m) => m.promo)) {
+      const pos = parseFen(state.fen);
+      const colorCls = pos && pos.turn === "b" ? "piece-black" : "piece-white";
+      promoDialog.querySelectorAll("button[data-promo]").forEach((btn) => {
+        btn.className = `piece-glyph ${colorCls}`;
+      });
       state.pendingPromotion = { fromSq, toSq };
       promoDialog.showModal();
       return;
@@ -809,6 +840,7 @@
     }
 
     if (!state.gameId) return;
+    const prevLen = state.movesSan.length;
     setThinking(true);
     try {
       const res = await fetch(`/api/games/${encodeURIComponent(state.gameId)}/move`, {
@@ -821,6 +853,26 @@
         setError(data.detail || "Move rejected");
       } else {
         applyServerState(data);
+        if (window.ChessSounds) {
+          const added = data.moves_san ? data.moves_san.slice(prevLen) : [];
+          if (added.length === 1) {
+            window.ChessSounds.play(
+              window.ChessSounds.classifySan(added[0], Boolean(data.game_over))
+            );
+          } else if (added.length >= 2) {
+            window.ChessSounds.play(window.ChessSounds.classifySan(added[0], false));
+            window.setTimeout(() => {
+              window.ChessSounds.play(
+                window.ChessSounds.classifySan(
+                  added[added.length - 1],
+                  Boolean(data.game_over)
+                )
+              );
+            }, 220);
+          } else if (data.game_over) {
+            window.ChessSounds.play("gameEnd");
+          }
+        }
       }
     } catch {
       setError("Network error while sending move");
@@ -997,7 +1049,12 @@
     });
     const data = await res.json();
     if (!res.ok) setError(data.detail || "Cannot resign");
-    else applyServerState(data);
+    else {
+      applyServerState(data);
+      if (data.game_over && window.ChessSounds) {
+        window.ChessSounds.play("gameEnd");
+      }
+    }
   });
 
   btnLoadFen.addEventListener("click", () => {
@@ -1063,5 +1120,8 @@
   });
 
   // Boot initial game
+  if (window.ChessSounds) {
+    window.ChessSounds.initControls();
+  }
   startNewGame("white", 3, "");
 })();

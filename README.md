@@ -216,7 +216,7 @@ ChessEngine/
 
 ## ♖ Web app
 
-The local web interface (`python -m web`) provides a responsive board with click/drag-and-drop, SAN/UCI move input, promotion picker, evaluation bar, depth/nps/PV readout, PGN/FEN export, and a live `/ws/analyze` free-analysis mode. Rules, SAN, and PGN handling stay in `web/` via `python-chess`; engine path is read from `CHESS_ENGINE_PATH` (default `engine/build/engine`).
+The local web interface (`python -m web`) provides a responsive board with click/drag-and-drop, SAN/UCI move input, promotion picker, evaluation bar, depth/nps/PV readout, PGN/FEN export, and a live `/ws/analyze` free-analysis mode. Move and capture sounds are synthesized in the browser (no audio files), with a mute toggle and volume slider. Rules, SAN, and PGN handling stay in `web/` via `python-chess`; engine path is read from `CHESS_ENGINE_PATH` (default `engine/build/engine`).
 
 | Level | Search limit |
 | :--- | :--- |

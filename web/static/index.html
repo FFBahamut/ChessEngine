@@ -13,6 +13,17 @@
       <span id="engine-status" class="status-pill" aria-live="polite">Ready</span>
     </div>
     <div class="topbar-actions">
+      <div id="sound-controls" class="sound-controls">
+        <button id="btn-sound" type="button" aria-label="Sound on/off" aria-pressed="true">Sound: On</button>
+        <input
+          id="sound-volume"
+          type="range"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Sound volume"
+        >
+      </div>
       <button id="btn-new-game" type="button" aria-label="Start a new game">New Game</button>
       <button id="btn-flip" type="button" aria-label="Flip board orientation">Flip Board</button>
       <button id="btn-analysis" type="button" aria-pressed="false" aria-label="Toggle analysis mode">
@@ -139,14 +150,15 @@
     <div class="promo-box">
       <h2 id="promo-title">Choose Promotion Piece</h2>
       <div class="promo-choices">
-        <button type="button" data-promo="q" aria-label="Promote to Queen">♕</button>
-        <button type="button" data-promo="r" aria-label="Promote to Rook">♖</button>
-        <button type="button" data-promo="b" aria-label="Promote to Bishop">♗</button>
-        <button type="button" data-promo="n" aria-label="Promote to Knight">♘</button>
+        <button type="button" class="piece-glyph piece-white" data-promo="q" aria-label="Promote to Queen">♛︎</button>
+        <button type="button" class="piece-glyph piece-white" data-promo="r" aria-label="Promote to Rook">♜︎</button>
+        <button type="button" class="piece-glyph piece-white" data-promo="b" aria-label="Promote to Bishop">♝︎</button>
+        <button type="button" class="piece-glyph piece-white" data-promo="n" aria-label="Promote to Knight">♞︎</button>
       </div>
     </div>
   </dialog>
 
+  <script src="/static/sounds.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
