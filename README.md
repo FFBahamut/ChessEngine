@@ -29,18 +29,18 @@ ChessEngine is a standalone UCI chess engine written from scratch in C++17 with 
 ## ♖ See it in action
 
 <p align="center">
-  <img src="docs/images/replay.svg" width="480" alt="Animated replay of ChessEngine v4 vs v0 at depth 6">
+  <img src="docs/images/replay.svg" width="560" alt="Replay of an example game, ChessEngine v4 (White) vs v0 (Black), drawn like the web app's board with its eval bar">
 </p>
 
 <p align="center">
-  <em>One example game of ChessEngine v4 (White) vs v0 (Black) at fixed depth 6 (120 plies) — not a measured result.</em>
+  <em>One example game of ChessEngine v4 (White) vs v0 (Black) at fixed depth 6, stopped at 120 plies. Eval bar: v4 at depth 6. Not a measured result.</em>
 </p>
 
 <p align="center">
   <img src="docs/images/uci-demo.svg" alt="Animated UCI depth 8 terminal session">
 </p>
 
-**How these animations are made:** Pure-CSS vector SVGs generated deterministically from [docs/images/example-game.json](docs/images/example-game.json) and captured engine output via `.venv/bin/python tools/make_readme_assets.py all` (no `<script>`, external fonts, or remote assets).
+**How these animations are made:** Pure-CSS vector SVGs drawn with the web app's own board colours, glyphs, and eval-bar formula from [docs/images/example-game.json](docs/images/example-game.json) (scored per ply via `evals`) and one captured engine run via `.venv/bin/python tools/make_readme_assets.py all` and `.venv/bin/python tools/make_readme_assets.py evals` (no `<script>`, external fonts, or remote assets).
 
 <details>
 <summary>Expand copy-pasteable text captures (UCI depth 8 and perft 5)</summary>
@@ -64,16 +64,16 @@ option name KingSafety type check default false
 uciok
 readyok
 info depth 4 seldepth 7 score cp 21 nodes 1153 nps 1153 time 0 pv g1f3 e7e6 d2d4 b8c6
-info depth 5 seldepth 9 score cp 47 nodes 2530 nps 2530 time 0 pv g1f3 g8f6 d2d4 d7d5 b1c3
-info depth 6 seldepth 11 score cp 7 nodes 7943 nps 3971500 time 2 pv e2e4 d7d5 e4d5 g8f6 b1c3 f6d5
-info depth 7 seldepth 18 score cp 50 nodes 16281 nps 4070250 time 4 pv g1f3 g8f6 d2d4 d7d5 b1c3 b8c6 c1f4
-info depth 8 seldepth 17 score cp 20 nodes 31778 nps 3972250 time 8 pv e2e4 d7d5 e4e5 e7e6 d2d4 b8c6 g1f3 a7a6
+info depth 5 seldepth 9 score cp 47 nodes 2530 nps 2530000 time 1 pv g1f3 g8f6 d2d4 d7d5 b1c3
+info depth 6 seldepth 11 score cp 7 nodes 7943 nps 1985750 time 4 pv e2e4 d7d5 e4d5 g8f6 b1c3 f6d5
+info depth 7 seldepth 18 score cp 50 nodes 16281 nps 2035125 time 8 pv g1f3 g8f6 d2d4 d7d5 b1c3 b8c6 ...
+info depth 8 seldepth 17 score cp 20 nodes 31778 nps 1986125 time 16 pv e2e4 d7d5 e4e5 e7e6 d2d4 b8c6 ...
 bestmove e2e4
 ```
 
 ```text
 $ ./engine/build/engine perft 5
-Nodes: 4865609 (15.27 ms)
+Nodes: 4865609 (29.74 ms)
 ```
 
 </details>

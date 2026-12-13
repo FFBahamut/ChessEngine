@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import chess
 
 from tools.make_readme_assets import (
     BOARD_X,
     BOARD_Y,
+    EVAL_TRACK_HEIGHT,
     SQUARE_SIZE,
     _trim_pv,
     generate_replay_svg,
@@ -183,3 +186,115 @@ def test_terminal_svg_keeps_lines_and_is_deterministic() -> None:
         assert line in texts
     assert "d2d4 b8c6 ..." in svg1
     assert "g1f3" not in svg1
+    assert "transform-box" not in svg1
+    assert "<tspan" not in svg1
+
+
+def test_replay_matches_app_colors_and_dark_theme() -> None:
+    css = (Path(__file__).resolve().parent.parent / "web" / "static" / "style.css").read_text(
+        encoding="utf-8"
+    )
+    light_sq = re.search(r"--sq-light:\s*(#[0-9a-fA-F]+);", css)
+    dark_sq = re.search(r"--sq-dark:\s*(#[0-9a-fA-F]+);", css)
+    assert light_sq is not None and dark_sq is not None
+
+    svg = generate_replay_svg(
+        {
+            "settings": {"start_fen": chess.STARTING_FEN},
+            "result": "*",
+            "moves": [{"ply": 1, "uci": "e2e4", "san": "e4"}],
+        }
+    )
+    assert light_sq.group(1) in svg
+    assert dark_sq.group(1) in svg
+    assert "@media (prefers-color-scheme: dark)" in svg
+
+
+def test_replay_uses_solid_glyphs_with_vs15() -> None:
+    svg = generate_replay_svg(
+        {
+            "settings": {"start_fen": chess.STARTING_FEN},
+            "result": "*",
+            "moves": [{"ply": 1, "uci": "e2e4", "san": "e4"}],
+        }
+    )
+    assert not re.search(r"[\u2654-\u2659]", svg)
+    matches = list(re.finditer(r"[\u265A-\u265F]", svg))
+    assert len(matches) == 12
+    for m in matches:
+        assert svg[m.end() : m.end() + 1] == "\uFE0E"
+    assert {m.group(0) for m in matches} == {
+        "\u265A",
+        "\u265B",
+        "\u265C",
+        "\u265D",
+        "\u265E",
+        "\u265F",
+    }
+
+
+def test_replay_eval_bar_cp_and_text() -> None:
+    game_data = {
+        "settings": {"start_fen": chess.STARTING_FEN},
+        "result": "*",
+        "moves": [
+            {"ply": 1, "uci": "e2e4", "san": "e4", "score_cp": 47, "depth": 6, "seldepth": 11},
+            {"ply": 2, "uci": "e7e5", "san": "e5", "score_cp": -120, "depth": 6, "seldepth": 10},
+        ],
+    }
+    svg = generate_replay_svg(game_data)
+    _assert_svg_safe(svg)
+
+    for cp, text in ((47, "+0.47"), (-120, "-1.20")):
+        pct = max(4.0, min(96.0, 50.0 + 46.0 * math.tanh(cp / 400.0)))
+        dy = ((100.0 - pct) / 100.0) * EVAL_TRACK_HEIGHT
+        assert f"translate(0px, {dy:.2f}px)" in svg
+        assert f">{text}</text>" in svg
+    assert "Depth 6/11 · +0.47" in svg
+
+
+def test_replay_eval_bar_mate_scores() -> None:
+    game_data = {
+        "settings": {"start_fen": chess.STARTING_FEN},
+        "result": "*",
+        "moves": [
+            {"ply": 1, "uci": "e2e4", "san": "e4", "score_mate": 3, "depth": 6, "seldepth": 9},
+            {"ply": 2, "uci": "e7e5", "san": "e5", "score_mate": -2, "depth": 6, "seldepth": 8},
+        ],
+    }
+    svg = generate_replay_svg(game_data)
+    _assert_svg_safe(svg)
+
+    dy_w_mate = ((100.0 - 98.0) / 100.0) * EVAL_TRACK_HEIGHT
+    dy_b_mate = ((100.0 - 2.0) / 100.0) * EVAL_TRACK_HEIGHT
+    assert f"translate(0px, {dy_w_mate:.2f}px)" in svg
+    assert f"translate(0px, {dy_b_mate:.2f}px)" in svg
+    assert ">M3</text>" in svg
+    assert ">-M2</text>" in svg
+
+
+def test_replay_check_highlight_and_no_forbidden_animations() -> None:
+    game_data = {
+        "settings": {"start_fen": chess.STARTING_FEN},
+        "result": "0-1",
+        "moves": [
+            {"ply": 1, "uci": "f2f3", "san": "f3", "score_cp": -60},
+            {"ply": 2, "uci": "e7e5", "san": "e5", "score_cp": -50},
+            {"ply": 3, "uci": "g2g4", "san": "g4", "score_cp": -500},
+            {"ply": 4, "uci": "d8h4", "san": "Qh4#", "score_mate": -1},
+        ],
+    }
+    svg = generate_replay_svg(game_data)
+    root = _assert_svg_safe(svg)
+
+    kx, ky = _sq_xy(chess.E1)
+    assert (
+        f'<rect x="{kx}" y="{ky}" width="{SQUARE_SIZE}" height="{SQUARE_SIZE}" class="check-sq'
+        in svg
+    )
+    assert "transform-box" not in svg
+    for el in root.iter():
+        assert not el.tag.endswith("tspan") or "class" not in el.attrib
+    for kf in re.findall(r"@keyframes\s+[^{]+\{([^}]+(?:\{[^}]+\}[^}]+)*)\}", svg):
+        assert "fill-opacity" not in kf
+        assert not re.search(r"\bfill\s*:", kf)

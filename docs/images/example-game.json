@@ -7,7 +7,9 @@
     "threads": 1,
     "hash_mb": 16,
     "max_plies": 120,
-    "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "eval_pov": "white",
+    "eval_engine": "v4 depth 6"
   },
   "result": "*",
   "termination": "ply limit reached",
@@ -16,602 +18,1202 @@
     {
       "ply": 1,
       "uci": "e2e4",
-      "san": "e4"
+      "san": "e4",
+      "score_cp": 17,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 5054,
+      "nps": 2527000
     },
     {
       "ply": 2,
       "uci": "d7d5",
-      "san": "d5"
+      "san": "d5",
+      "score_cp": 17,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4991,
+      "nps": 2495500
     },
     {
       "ply": 3,
       "uci": "e4d5",
-      "san": "exd5"
+      "san": "exd5",
+      "score_cp": 40,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 7321,
+      "nps": 2440333
     },
     {
       "ply": 4,
       "uci": "g8f6",
-      "san": "Nf6"
+      "san": "Nf6",
+      "score_cp": 29,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 5606,
+      "nps": 2803000
     },
     {
       "ply": 5,
       "uci": "d2d4",
-      "san": "d4"
+      "san": "d4",
+      "score_cp": 43,
+      "depth": 6,
+      "seldepth": 20,
+      "nodes": 8471,
+      "nps": 2117750
     },
     {
       "ply": 6,
       "uci": "f6d5",
-      "san": "Nxd5"
+      "san": "Nxd5",
+      "score_cp": 23,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 11303,
+      "nps": 2260600
     },
     {
       "ply": 7,
       "uci": "f1d3",
-      "san": "Bd3"
+      "san": "Bd3",
+      "score_cp": 24,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 7904,
+      "nps": 2634666
     },
     {
       "ply": 8,
       "uci": "b8c6",
-      "san": "Nc6"
+      "san": "Nc6",
+      "score_cp": 38,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 7867,
+      "nps": 2622333
     },
     {
       "ply": 9,
       "uci": "g1f3",
-      "san": "Nf3"
+      "san": "Nf3",
+      "score_cp": 43,
+      "depth": 6,
+      "seldepth": 18,
+      "nodes": 10463,
+      "nps": 2615750
     },
     {
       "ply": 10,
       "uci": "d5b4",
-      "san": "Ndb4"
+      "san": "Ndb4",
+      "score_cp": 58,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 6790,
+      "nps": 2263333
     },
     {
       "ply": 11,
       "uci": "d3e4",
-      "san": "Be4"
+      "san": "Be4",
+      "score_cp": 30,
+      "depth": 6,
+      "seldepth": 16,
+      "nodes": 19202,
+      "nps": 2133555
     },
     {
       "ply": 12,
       "uci": "c8g4",
-      "san": "Bg4"
+      "san": "Bg4",
+      "score_cp": 52,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4791,
+      "nps": 2395500
     },
     {
       "ply": 13,
       "uci": "c2c3",
-      "san": "c3"
+      "san": "c3",
+      "score_cp": 35,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 4547,
+      "nps": 4547000
     },
     {
       "ply": 14,
       "uci": "f7f5",
-      "san": "f5"
+      "san": "f5",
+      "score_cp": 22,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 3884,
+      "nps": 3884000
     },
     {
       "ply": 15,
       "uci": "e4c6",
-      "san": "Bxc6+"
+      "san": "Bxc6+",
+      "score_cp": 6,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 8757,
+      "nps": 2189250
     },
     {
       "ply": 16,
       "uci": "b4c6",
-      "san": "Nxc6"
+      "san": "Nxc6",
+      "score_cp": 6,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 1144,
+      "nps": 1144
     },
     {
       "ply": 17,
       "uci": "c1f4",
-      "san": "Bf4"
+      "san": "Bf4",
+      "score_cp": 12,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 8804,
+      "nps": 2201000
     },
     {
       "ply": 18,
       "uci": "d8d5",
-      "san": "Qd5"
+      "san": "Qd5",
+      "score_cp": 49,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 7414,
+      "nps": 2471333
     },
     {
       "ply": 19,
       "uci": "b1d2",
-      "san": "Nbd2"
+      "san": "Nbd2",
+      "score_cp": 76,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 12166,
+      "nps": 2027666
     },
     {
       "ply": 20,
       "uci": "d5e6",
-      "san": "Qe6+"
+      "san": "Qe6+",
+      "score_cp": 57,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 6256,
+      "nps": 3128000
     },
     {
       "ply": 21,
       "uci": "d1e2",
-      "san": "Qe2"
+      "san": "Qe2",
+      "score_cp": 57,
+      "depth": 6,
+      "seldepth": 9,
+      "nodes": 1478,
+      "nps": 1478
     },
     {
       "ply": 22,
       "uci": "e6e2",
-      "san": "Qxe2+"
+      "san": "Qxe2+",
+      "score_cp": 64,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4351,
+      "nps": 2175500
     },
     {
       "ply": 23,
       "uci": "e1e2",
-      "san": "Kxe2"
+      "san": "Kxe2",
+      "score_cp": 64,
+      "depth": 6,
+      "seldepth": 8,
+      "nodes": 1690,
+      "nps": 1690
     },
     {
       "ply": 24,
       "uci": "e8c8",
-      "san": "O-O-O"
+      "san": "O-O-O",
+      "score_cp": 39,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 3738,
+      "nps": 3738000
     },
     {
       "ply": 25,
       "uci": "h2h3",
-      "san": "h3"
+      "san": "h3",
+      "score_cp": 42,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 5298,
+      "nps": 2649000
     },
     {
       "ply": 26,
       "uci": "g4h5",
-      "san": "Bh5"
+      "san": "Bh5",
+      "score_cp": 24,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 3243,
+      "nps": 3243000
     },
     {
       "ply": 27,
       "uci": "h1e1",
-      "san": "Rhe1"
+      "san": "Rhe1",
+      "score_cp": 27,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 9270,
+      "nps": 1854000
     },
     {
       "ply": 28,
       "uci": "h5f7",
-      "san": "Bf7"
+      "san": "Bf7",
+      "score_cp": 48,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 7224,
+      "nps": 2408000
     },
     {
       "ply": 29,
       "uci": "e2d3",
-      "san": "Kd3"
+      "san": "Kd3",
+      "score_cp": 56,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 9239,
+      "nps": 2309750
     },
     {
       "ply": 30,
       "uci": "h7h6",
-      "san": "h6"
+      "san": "h6",
+      "score_cp": 46,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4494,
+      "nps": 2247000
     },
     {
       "ply": 31,
       "uci": "d2c4",
-      "san": "Nc4"
+      "san": "Nc4",
+      "score_cp": 32,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 6486,
+      "nps": 2162000
     },
     {
       "ply": 32,
       "uci": "f7d5",
-      "san": "Bd5"
+      "san": "Bd5",
+      "score_cp": 21,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 16740,
+      "nps": 2092500
     },
     {
       "ply": 33,
       "uci": "c4e5",
-      "san": "Nce5"
+      "san": "Nce5",
+      "score_cp": 14,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 8236,
+      "nps": 2059000
     },
     {
       "ply": 34,
       "uci": "c6e5",
-      "san": "Nxe5+"
+      "san": "Nxe5+",
+      "score_cp": 21,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 6608,
+      "nps": 2202666
     },
     {
       "ply": 35,
       "uci": "f4e5",
-      "san": "Bxe5"
+      "san": "Bxe5",
+      "score_cp": 14,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 5563,
+      "nps": 2781500
     },
     {
       "ply": 36,
       "uci": "a7a5",
-      "san": "a5"
+      "san": "a5",
+      "score_cp": 16,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 6332,
+      "nps": 3166000
     },
     {
       "ply": 37,
       "uci": "a2a4",
-      "san": "a4"
+      "san": "a4",
+      "score_cp": 11,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 6270,
+      "nps": 2090000
     },
     {
       "ply": 38,
       "uci": "e7e6",
-      "san": "e6"
+      "san": "e6",
+      "score_cp": 11,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 2740,
+      "nps": 2740000
     },
     {
       "ply": 39,
       "uci": "a1d1",
-      "san": "Rad1"
+      "san": "Rad1",
+      "score_cp": -30,
+      "depth": 6,
+      "seldepth": 16,
+      "nodes": 8540,
+      "nps": 1708000
     },
     {
       "ply": 40,
       "uci": "h8g8",
-      "san": "Rg8"
+      "san": "Rg8",
+      "score_cp": -25,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 6166,
+      "nps": 2055333
     },
     {
       "ply": 41,
       "uci": "d3c2",
-      "san": "Kc2"
+      "san": "Kc2",
+      "score_cp": -33,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 5707,
+      "nps": 2853500
     },
     {
       "ply": 42,
       "uci": "d5e4",
-      "san": "Be4+"
+      "san": "Be4+",
+      "score_cp": -23,
+      "depth": 6,
+      "seldepth": 17,
+      "nodes": 9042,
+      "nps": 2260500
     },
     {
       "ply": 43,
       "uci": "c2b3",
-      "san": "Kb3"
+      "san": "Kb3",
+      "score_cp": -23,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 3009,
+      "nps": 3009000
     },
     {
       "ply": 44,
       "uci": "e4f3",
-      "san": "Bxf3"
+      "san": "Bxf3",
+      "score_cp": -15,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4488,
+      "nps": 2244000
     },
     {
       "ply": 45,
       "uci": "g2f3",
-      "san": "gxf3"
+      "san": "gxf3",
+      "score_cp": -6,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 3691,
+      "nps": 3691000
     },
     {
       "ply": 46,
       "uci": "f8d6",
-      "san": "Bd6"
+      "san": "Bd6",
+      "score_cp": -5,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 6042,
+      "nps": 3021000
     },
     {
       "ply": 47,
       "uci": "b3c4",
-      "san": "Kc4"
+      "san": "Kc4",
+      "score_cp": -11,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4828,
+      "nps": 4828000
     },
     {
       "ply": 48,
       "uci": "b7b6",
-      "san": "b6"
+      "san": "b6",
+      "score_cp": -12,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 5437,
+      "nps": 2718500
     },
     {
       "ply": 49,
       "uci": "e1g1",
-      "san": "Rg1"
+      "san": "Rg1",
+      "score_cp": -8,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 3550,
+      "nps": 3550000
     },
     {
       "ply": 50,
       "uci": "g7g6",
-      "san": "g6"
+      "san": "g6",
+      "score_cp": -6,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4365,
+      "nps": 4365000
     },
     {
       "ply": 51,
       "uci": "e5f6",
-      "san": "Bf6"
+      "san": "Bf6",
+      "score_cp": -14,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 5972,
+      "nps": 1990666
     },
     {
       "ply": 52,
       "uci": "d8e8",
-      "san": "Rde8"
+      "san": "Rde8",
+      "score_cp": 0,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4763,
+      "nps": 4763000
     },
     {
       "ply": 53,
       "uci": "g1e1",
-      "san": "Rge1"
+      "san": "Rge1",
+      "score_cp": 6,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 8683,
+      "nps": 2894333
     },
     {
       "ply": 54,
       "uci": "c8d7",
-      "san": "Kd7"
+      "san": "Kd7",
+      "score_cp": -3,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 9155,
+      "nps": 3051666
     },
     {
       "ply": 55,
       "uci": "c4b5",
-      "san": "Kb5"
+      "san": "Kb5",
+      "score_cp": -4,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 7334,
+      "nps": 3667000
     },
     {
       "ply": 56,
       "uci": "c7c6",
-      "san": "c6+"
+      "san": "c6+",
+      "score_cp": -11,
+      "depth": 6,
+      "seldepth": 18,
+      "nodes": 16317,
+      "nps": 2719500
     },
     {
       "ply": 57,
       "uci": "b5c4",
-      "san": "Kc4"
+      "san": "Kc4",
+      "score_cp": -11,
+      "depth": 6,
+      "seldepth": 17,
+      "nodes": 7702,
+      "nps": 3851000
     },
     {
       "ply": 58,
       "uci": "b6b5",
-      "san": "b5+"
+      "san": "b5+",
+      "score_cp": -17,
+      "depth": 6,
+      "seldepth": 16,
+      "nodes": 7949,
+      "nps": 2649666
     },
     {
       "ply": 59,
       "uci": "c4b3",
-      "san": "Kb3"
+      "san": "Kb3",
+      "score_cp": -17,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 7395,
+      "nps": 3697500
     },
     {
       "ply": 60,
       "uci": "d7c7",
-      "san": "Kc7"
+      "san": "Kc7",
+      "score_cp": -7,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 8586,
+      "nps": 2862000
     },
     {
       "ply": 61,
       "uci": "e1e2",
-      "san": "Re2"
+      "san": "Re2",
+      "score_cp": -2,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 5300,
+      "nps": 2650000
     },
     {
       "ply": 62,
       "uci": "f5f4",
-      "san": "f4"
+      "san": "f4",
+      "score_cp": -10,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 9869,
+      "nps": 2467250
     },
     {
       "ply": 63,
       "uci": "d1e1",
-      "san": "Rde1"
+      "san": "Rde1",
+      "score_cp": -8,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 7638,
+      "nps": 3819000
     },
     {
       "ply": 64,
       "uci": "c7d7",
-      "san": "Kd7"
+      "san": "Kd7",
+      "score_cp": -4,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 5109,
+      "nps": 5109000
     },
     {
       "ply": 65,
       "uci": "c3c4",
-      "san": "c4"
+      "san": "c4",
+      "score_cp": -7,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 6053,
+      "nps": 3026500
     },
     {
       "ply": 66,
       "uci": "b5b4",
-      "san": "b4"
+      "san": "b4",
+      "score_cp": 3,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 2030,
+      "nps": 2030
     },
     {
       "ply": 67,
       "uci": "c4c5",
-      "san": "c5"
+      "san": "c5",
+      "score_cp": 5,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 1755,
+      "nps": 1755
     },
     {
       "ply": 68,
       "uci": "d6b8",
-      "san": "Bb8"
+      "san": "Bb8",
+      "score_cp": 21,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 5024,
+      "nps": 2512000
     },
     {
       "ply": 69,
       "uci": "b3c4",
-      "san": "Kc4"
+      "san": "Kc4",
+      "score_cp": 15,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4470,
+      "nps": 2235000
     },
     {
       "ply": 70,
       "uci": "h6h5",
-      "san": "h5"
+      "san": "h5",
+      "score_cp": 9,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 5872,
+      "nps": 2936000
     },
     {
       "ply": 71,
       "uci": "e2d2",
-      "san": "Rd2"
+      "san": "Rd2",
+      "score_cp": 8,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 1883,
+      "nps": 1883
     },
     {
       "ply": 72,
       "uci": "g8f8",
-      "san": "Rgf8"
+      "san": "Rgf8",
+      "score_cp": 9,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 2404,
+      "nps": 2404
     },
     {
       "ply": 73,
       "uci": "f6e5",
-      "san": "Be5"
+      "san": "Be5",
+      "score_cp": 9,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 4010,
+      "nps": 4010000
     },
     {
       "ply": 74,
       "uci": "d7e7",
-      "san": "Ke7"
+      "san": "Ke7",
+      "score_cp": 23,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 6014,
+      "nps": 3007000
     },
     {
       "ply": 75,
       "uci": "e1g1",
-      "san": "Rg1"
+      "san": "Rg1",
+      "score_cp": -29,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 6389,
+      "nps": 3194500
     },
     {
       "ply": 76,
       "uci": "e7f7",
-      "san": "Kf7"
+      "san": "Kf7",
+      "score_cp": -33,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 3204,
+      "nps": 3204000
     },
     {
       "ply": 77,
       "uci": "d2d3",
-      "san": "Rd3"
+      "san": "Rd3",
+      "score_cp": -49,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 4548,
+      "nps": 4548000
     },
     {
       "ply": 78,
       "uci": "e8d8",
-      "san": "Rd8"
+      "san": "Rd8",
+      "score_cp": -68,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4403,
+      "nps": 2201500
     },
     {
       "ply": 79,
       "uci": "d3d1",
-      "san": "Rdd1"
+      "san": "Rdd1",
+      "score_cp": -50,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 1821,
+      "nps": 1821
     },
     {
       "ply": 80,
       "uci": "d8d5",
-      "san": "Rd5"
+      "san": "Rd5",
+      "score_cp": -58,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 2475,
+      "nps": 2475
     },
     {
       "ply": 81,
       "uci": "g1e1",
-      "san": "Rge1"
+      "san": "Rge1",
+      "score_cp": -62,
+      "depth": 6,
+      "seldepth": 9,
+      "nodes": 1864,
+      "nps": 1864
     },
     {
       "ply": 82,
       "uci": "b8e5",
-      "san": "Bxe5"
+      "san": "Bxe5",
+      "score_cp": -70,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 2956,
+      "nps": 2956000
     },
     {
       "ply": 83,
       "uci": "d4e5",
-      "san": "dxe5"
+      "san": "dxe5",
+      "score_cp": -54,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 1178,
+      "nps": 1178
     },
     {
       "ply": 84,
       "uci": "f8d8",
-      "san": "Rfd8"
+      "san": "Rfd8",
+      "score_cp": -55,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 998,
+      "nps": 998
     },
     {
       "ply": 85,
       "uci": "d1d5",
-      "san": "Rxd5"
+      "san": "Rxd5",
+      "score_cp": -41,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1195,
+      "nps": 1195
     },
     {
       "ply": 86,
       "uci": "d8d5",
-      "san": "Rxd5"
+      "san": "Rxd5",
+      "score_cp": -45,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 1371,
+      "nps": 1371
     },
     {
       "ply": 87,
       "uci": "e1e4",
-      "san": "Re4"
+      "san": "Re4",
+      "score_cp": -41,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1986,
+      "nps": 1986
     },
     {
       "ply": 88,
       "uci": "g6g5",
-      "san": "g5"
+      "san": "g5",
+      "score_cp": -74,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 1856,
+      "nps": 1856
     },
     {
       "ply": 89,
       "uci": "h3h4",
-      "san": "h4"
+      "san": "h4",
+      "score_cp": -63,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 1218,
+      "nps": 1218
     },
     {
       "ply": 90,
       "uci": "f7g6",
-      "san": "Kg6"
+      "san": "Kg6",
+      "score_cp": -92,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1513,
+      "nps": 1513
     },
     {
       "ply": 91,
       "uci": "h4g5",
-      "san": "hxg5"
+      "san": "hxg5",
+      "score_cp": -115,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1300,
+      "nps": 1300
     },
     {
       "ply": 92,
       "uci": "g6g5",
-      "san": "Kxg5"
+      "san": "Kxg5",
+      "score_cp": -115,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1740,
+      "nps": 1740
     },
     {
       "ply": 93,
       "uci": "b2b3",
-      "san": "b3"
+      "san": "b3",
+      "score_cp": -123,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1634,
+      "nps": 1634
     },
     {
       "ply": 94,
       "uci": "h5h4",
-      "san": "h4"
+      "san": "h4",
+      "score_cp": -122,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1907,
+      "nps": 1907
     },
     {
       "ply": 95,
       "uci": "e4f4",
-      "san": "Rxf4"
+      "san": "Rxf4",
+      "score_cp": -176,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 1016,
+      "nps": 1016
     },
     {
       "ply": 96,
       "uci": "d5c5",
-      "san": "Rxc5+"
+      "san": "Rxc5+",
+      "score_cp": -684,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 2973,
+      "nps": 2973
     },
     {
       "ply": 97,
       "uci": "c4c5",
-      "san": "Kxc5"
+      "san": "Kxc5",
+      "score_cp": -684,
+      "depth": 6,
+      "seldepth": 9,
+      "nodes": 365,
+      "nps": 365
     },
     {
       "ply": 98,
       "uci": "g5f4",
-      "san": "Kxf4"
+      "san": "Kxf4",
+      "score_cp": -684,
+      "depth": 6,
+      "seldepth": 8,
+      "nodes": 536,
+      "nps": 536
     },
     {
       "ply": 99,
       "uci": "c5b6",
-      "san": "Kb6"
+      "san": "Kb6",
+      "score_cp": -764,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 816,
+      "nps": 816
     },
     {
       "ply": 100,
       "uci": "h4h3",
-      "san": "h3"
+      "san": "h3",
+      "score_cp": -778,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 748,
+      "nps": 748
     },
     {
       "ply": 101,
       "uci": "b6a5",
-      "san": "Kxa5"
+      "san": "Kxa5",
+      "score_cp": -782,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 1048,
+      "nps": 1048
     },
     {
       "ply": 102,
       "uci": "h3h2",
-      "san": "h2"
+      "san": "h2",
+      "score_cp": -797,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 1535,
+      "nps": 1535
     },
     {
       "ply": 103,
       "uci": "a5b4",
-      "san": "Kxb4"
+      "san": "Kxb4",
+      "score_cp": -856,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 6843,
+      "nps": 6843000
     },
     {
       "ply": 104,
       "uci": "h2h1q",
-      "san": "h1=Q"
+      "san": "h1=Q",
+      "score_cp": -862,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 4611,
+      "nps": 4611000
     },
     {
       "ply": 105,
       "uci": "b4c5",
-      "san": "Kc5"
+      "san": "Kc5",
+      "score_cp": -913,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 7733,
+      "nps": 3866500
     },
     {
       "ply": 106,
       "uci": "h1f3",
-      "san": "Qxf3"
+      "san": "Qxf3",
+      "score_cp": -913,
+      "depth": 6,
+      "seldepth": 16,
+      "nodes": 7137,
+      "nps": 3568500
     },
     {
       "ply": 107,
       "uci": "b3b4",
-      "san": "b4"
+      "san": "b4",
+      "score_cp": -955,
+      "depth": 6,
+      "seldepth": 17,
+      "nodes": 15534,
+      "nps": 3883500
     },
     {
       "ply": 108,
       "uci": "f3d5",
-      "san": "Qd5+"
+      "san": "Qd5+",
+      "score_cp": -961,
+      "depth": 6,
+      "seldepth": 18,
+      "nodes": 13520,
+      "nps": 3380000
     },
     {
       "ply": 109,
       "uci": "c5b6",
-      "san": "Kb6"
+      "san": "Kb6",
+      "score_cp": -961,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 4516,
+      "nps": 4516000
     },
     {
       "ply": 110,
       "uci": "d5d4",
-      "san": "Qd4+"
+      "san": "Qd4+",
+      "score_cp": -961,
+      "depth": 6,
+      "seldepth": 18,
+      "nodes": 14163,
+      "nps": 3540750
     },
     {
       "ply": 111,
       "uci": "b6c6",
-      "san": "Kxc6"
+      "san": "Kxc6",
+      "score_cp": -961,
+      "depth": 6,
+      "seldepth": 8,
+      "nodes": 3708,
+      "nps": 3708000
     },
     {
       "ply": 112,
       "uci": "d4b4",
-      "san": "Qxb4"
+      "san": "Qxb4",
+      "score_cp": -1024,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 8064,
+      "nps": 4032000
     },
     {
       "ply": 113,
       "uci": "c6d7",
-      "san": "Kd7"
+      "san": "Kd7",
+      "score_cp": -1095,
+      "depth": 6,
+      "seldepth": 15,
+      "nodes": 18709,
+      "nps": 3741800
     },
     {
       "ply": 114,
       "uci": "f4e5",
-      "san": "Kxe5"
+      "san": "Kxe5",
+      "score_cp": -1116,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 11559,
+      "nps": 3853000
     },
     {
       "ply": 115,
       "uci": "a4a5",
-      "san": "a5"
+      "san": "a5",
+      "score_cp": -1120,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 17443,
+      "nps": 3488600
     },
     {
       "ply": 116,
       "uci": "b4a5",
-      "san": "Qxa5"
+      "san": "Qxa5",
+      "score_cp": -1131,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 23299,
+      "nps": 3328428
     },
     {
       "ply": 117,
       "uci": "d7c6",
-      "san": "Kc6"
+      "san": "Kc6",
+      "score_cp": -1143,
+      "depth": 6,
+      "seldepth": 14,
+      "nodes": 18099,
+      "nps": 3619800
     },
     {
       "ply": 118,
       "uci": "a5d5",
-      "san": "Qd5+"
+      "san": "Qd5+",
+      "score_cp": -1153,
+      "depth": 6,
+      "seldepth": 13,
+      "nodes": 11378,
+      "nps": 3792666
     },
     {
       "ply": 119,
       "uci": "c6b6",
-      "san": "Kb6"
+      "san": "Kb6",
+      "score_cp": -1153,
+      "depth": 6,
+      "seldepth": 8,
+      "nodes": 7803,
+      "nps": 7803000
     },
     {
       "ply": 120,
       "uci": "e5f4",
-      "san": "Kf4"
+      "san": "Kf4",
+      "score_cp": -1160,
+      "depth": 6,
+      "seldepth": 12,
+      "nodes": 11035,
+      "nps": 3678333
     }
   ]
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import math
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -30,16 +31,28 @@ DEFAULT_TERMINAL_SVG = DEFAULT_IMAGES_DIR / "uci-demo.svg"
 
 PLY_SECONDS = 0.9
 MOVE_SECONDS = 0.45
+EVAL_EASE_SECONDS = 0.18
 HOLD_SECONDS = 3.0
 SQUARE_SIZE = 60
-BOARD_X = 44
-BOARD_Y = 20
-SVG_WIDTH = 548
-SVG_HEIGHT = 592
+EVAL_COL_X = 16
+EVAL_COL_WIDTH = 34
+EVAL_TRACK_X = 24
+EVAL_TRACK_Y = 16
+EVAL_TRACK_WIDTH = 18
+EVAL_TRACK_HEIGHT = 460
+BOARD_X = 62
+BOARD_Y = 18
+SVG_WIDTH = 560
+SVG_HEIGHT = 578
 
-LIGHT_SQUARE = "#f0d9b5"
-DARK_SQUARE = "#b58863"
-HIGHLIGHT_COLOR = "#f6f669"
+SOLID_GLYPHS = {
+    "P": "\u265F\uFE0E",
+    "N": "\u265E\uFE0E",
+    "B": "\u265D\uFE0E",
+    "R": "\u265C\uFE0E",
+    "Q": "\u265B\uFE0E",
+    "K": "\u265A\uFE0E",
+}
 
 DEFAULT_GAME_SETTINGS: dict[str, Any] = {
     "depth": 6,
@@ -70,108 +83,37 @@ def _square_xy(sq: chess.Square) -> tuple[int, int]:
 
 
 def _piece_defs_svg() -> str:
-    """Return original geometric vector shapes for all 12 chess pieces (60x60 box)."""
-    w_fill = "#ffffff"
-    w_stroke = "#1f2328"
-    b_fill = "#24292f"
-    b_stroke = "#0d1117"
-    b_accent = "#d0d7de"
+    """Return <defs> containing filters, eval clipPath, and 12 solid chess glyph templates."""
+    pieces: list[str] = []
+    for code, glyph in SOLID_GLYPHS.items():
+        for side, cls, filt in (
+            ("w", "piece-white", "shadow-white"),
+            ("b", "piece-black", "shadow-black"),
+        ):
+            pieces.append(
+                f'    <g id="{side}{code}" filter="url(#{filt})">\n'
+                f'      <text x="30" y="44" text-anchor="middle" '
+                f'class="piece-glyph {cls}">{glyph}</text>\n'
+                f"    </g>"
+            )
 
-    def wrap(pid: str, body: str) -> str:
-        return f'    <g id="{pid}">\n{body}\n    </g>'
-
-    def pawn_body(fill: str, stroke: str) -> str:
-        return (
-            f'      <circle cx="30" cy="18" r="7" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="2.2"/>\n'
-            f'      <path d="M23 26 C21 34 18 40 16 44 L44 44 C42 40 39 34 37 26 Z" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <rect x="14" y="44" width="32" height="6" rx="2.5" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2"/>'
-        )
-
-    def rook_body(fill: str, stroke: str, detail: str) -> str:
-        return (
-            f'      <polygon points="16,13 21,13 21,18 27,18 27,13 33,13 33,18 39,18 39,13 44,13 '
-            f'44,23 39,26 39,42 44,45 44,50 16,50 16,45 21,42 21,26 16,23" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <line x1="21" y1="26" x2="39" y2="26" stroke="{detail}" stroke-width="1.8"/>\n'
-            f'      <line x1="21" y1="42" x2="39" y2="42" stroke="{detail}" stroke-width="1.8"/>'
-        )
-
-    def knight_body(fill: str, stroke: str, detail: str) -> str:
-        return (
-            f'      <path d="M18 45 L44 45 L42 36 C42 24 38 14 27 12 L24 8 L20 13 '
-            f'L14 22 L17 26 L24 23 L26 27 C21 31 18 37 18 45 Z" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <circle cx="22" cy="18" r="1.7" fill="{detail}"/>\n'
-            f'      <rect x="14" y="45" width="32" height="5" rx="2" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2"/>'
-        )
-
-    def bishop_body(fill: str, stroke: str, detail: str) -> str:
-        return (
-            f'      <circle cx="30" cy="11" r="3" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="2"/>\n'
-            f'      <path d="M30 14 C21 20 19 30 22 41 L38 41 C41 30 39 20 30 14 Z" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <line x1="25" y1="23" x2="34" y2="32" stroke="{detail}" '
-            f'stroke-width="2" stroke-linecap="round"/>\n'
-            f'      <line x1="27" y1="30" x2="33" y2="24" stroke="{detail}" '
-            f'stroke-width="2" stroke-linecap="round"/>\n'
-            f'      <rect x="15" y="42" width="30" height="7" rx="2.5" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2"/>'
-        )
-
-    def queen_body(fill: str, stroke: str, detail: str) -> str:
-        return (
-            f'      <circle cx="13" cy="18" r="2.6" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.8"/>\n'
-            f'      <circle cx="21" cy="13" r="2.6" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.8"/>\n'
-            f'      <circle cx="30" cy="11" r="2.8" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.8"/>\n'
-            f'      <circle cx="39" cy="13" r="2.6" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.8"/>\n'
-            f'      <circle cx="47" cy="18" r="2.6" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.8"/>\n'
-            f'      <polygon points="14,21 21,34 21,16 28,33 30,14 '
-            f'32,33 39,16 39,34 46,21 42,43 18,43" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <rect x="15" y="43" width="30" height="7" rx="2.5" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2"/>\n'
-            f'      <line x1="19" y1="40" x2="41" y2="40" stroke="{detail}" stroke-width="1.6"/>'
-        )
-
-    def king_body(fill: str, stroke: str, detail: str) -> str:
-        return (
-            f'      <rect x="28" y="8" width="4" height="11" rx="1" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.6"/>\n'
-            f'      <rect x="24" y="11" width="12" height="4" rx="1" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1.6"/>\n'
-            f'      <path d="M18 43 L42 43 C46 31 44 21 36 21 C32 21 30 25 30 25 '
-            f'C30 25 28 21 24 21 C16 21 14 31 18 43 Z" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" stroke-linejoin="round"/>\n'
-            f'      <rect x="15" y="43" width="30" height="7" rx="2.5" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2"/>\n'
-            f'      <line x1="19" y1="39" x2="41" y2="39" stroke="{detail}" stroke-width="1.6"/>'
-        )
-
-    defs = [
-        wrap("wP", pawn_body(w_fill, w_stroke)),
-        wrap("bP", pawn_body(b_fill, b_stroke)),
-        wrap("wR", rook_body(w_fill, w_stroke, w_stroke)),
-        wrap("bR", rook_body(b_fill, b_stroke, b_accent)),
-        wrap("wN", knight_body(w_fill, w_stroke, w_stroke)),
-        wrap("bN", knight_body(b_fill, b_stroke, b_accent)),
-        wrap("wB", bishop_body(w_fill, w_stroke, w_stroke)),
-        wrap("bB", bishop_body(b_fill, b_stroke, b_accent)),
-        wrap("wQ", queen_body(w_fill, w_stroke, w_stroke)),
-        wrap("bQ", queen_body(b_fill, b_stroke, b_accent)),
-        wrap("wK", king_body(w_fill, w_stroke, w_stroke)),
-        wrap("bK", king_body(b_fill, b_stroke, b_accent)),
-    ]
-    return "  <defs>\n" + "\n".join(defs) + "\n  </defs>"
+    return (
+        "  <defs>\n"
+        '    <filter id="shadow-white" x="-20%" y="-20%" width="140%" height="140%">\n'
+        '      <feDropShadow dx="0" dy="1" stdDeviation="1.2" '
+        'flood-color="#000000" flood-opacity="0.45"/>\n'
+        "    </filter>\n"
+        '    <filter id="shadow-black" x="-20%" y="-20%" width="140%" height="140%">\n'
+        '      <feDropShadow dx="0" dy="1" stdDeviation="1.0" '
+        'flood-color="#000000" flood-opacity="0.35"/>\n'
+        "    </filter>\n"
+        '    <clipPath id="eval-clip">\n'
+        f'      <rect x="{EVAL_TRACK_X}" y="{EVAL_TRACK_Y}" '
+        f'width="{EVAL_TRACK_WIDTH}" height="{EVAL_TRACK_HEIGHT}" rx="4" ry="4"/>\n'
+        "    </clipPath>\n"
+        + "\n".join(pieces)
+        + "\n  </defs>"
+    )
 
 
 def _castling_rook_squares(
@@ -199,6 +141,74 @@ def _termination_label(board: chess.Board, max_plies: int) -> str:
     return "game ended"
 
 
+def _evaluate_ply(
+    evaluator: UCIClient,
+    board: chess.Board,
+    start_fen: str,
+    uci_history: list[str],
+    depth: int,
+) -> dict[str, Any]:
+    """Run depth search with evaluator and normalize score to White's POV."""
+    fen_arg = None if start_fen == chess.STARTING_FEN else start_fen
+    evaluator.position(fen=fen_arg, moves=uci_history if uci_history else None)
+    go_res = evaluator.go(depth=depth, timeout=60.0)
+    info = go_res.info
+    sign = 1 if board.turn == chess.WHITE else -1
+
+    eval_fields: dict[str, Any] = {}
+    if info is None:
+        return eval_fields
+    if info.score_mate is not None:
+        eval_fields["score_mate"] = info.score_mate * sign
+    elif info.score_cp is not None:
+        eval_fields["score_cp"] = info.score_cp * sign
+    eval_fields["depth"] = info.depth
+    eval_fields["seldepth"] = info.seldepth
+    eval_fields["nodes"] = info.nodes
+    eval_fields["nps"] = info.nps
+    return eval_fields
+
+
+def evaluate_existing_game(
+    engine_path: Path = DEFAULT_V4_ENGINE,
+    game_path: Path = DEFAULT_GAME_JSON,
+    *,
+    depth: int = 6,
+) -> dict[str, Any]:
+    """Attach White-POV v4 evaluations to every ply in an existing game JSON."""
+    payload = json.loads(game_path.read_text(encoding="utf-8"))
+    settings = payload.setdefault("settings", {})
+    start_fen = settings.get("start_fen", chess.STARTING_FEN)
+    moves = payload.get("moves", [])
+
+    board = chess.Board(start_fen)
+    uci_history: list[str] = []
+
+    with UCIClient(engine_path, timeout=30.0) as evaluator:
+        evaluator.uci()
+        evaluator.setoption("Threads", 1)
+        evaluator.setoption("Hash", 16)
+        evaluator.ucinewgame()
+
+        for entry in moves:
+            uci = entry["uci"]
+            move = chess.Move.from_uci(uci)
+            if move not in board.legal_moves:
+                raise RuntimeError(f"Illegal move in {game_path}: {uci}")
+            board.push(move)
+            uci_history.append(uci)
+
+            for old_key in ("score_cp", "score_mate"):
+                entry.pop(old_key, None)
+            eval_fields = _evaluate_ply(evaluator, board, start_fen, uci_history, depth)
+            entry.update(eval_fields)
+
+    settings["eval_pov"] = "white"
+    settings["eval_engine"] = f"v4 depth {depth}"
+    game_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return payload
+
+
 def generate_example_game(
     v4_engine: Path = DEFAULT_V4_ENGINE,
     v0_engine: Path = DEFAULT_V0_ENGINE,
@@ -212,8 +222,12 @@ def generate_example_game(
     moves_out: list[dict[str, Any]] = []
     uci_history: list[str] = []
 
-    with UCIClient(v4_engine, timeout=30.0) as white, UCIClient(v0_engine, timeout=30.0) as black:
-        for eng in (white, black):
+    with (
+        UCIClient(v4_engine, timeout=30.0) as white,
+        UCIClient(v0_engine, timeout=30.0) as black,
+        UCIClient(v4_engine, timeout=30.0) as evaluator,
+    ):
+        for eng in (white, black, evaluator):
             eng.uci()
             eng.setoption("Threads", 1)
             eng.setoption("Hash", 16)
@@ -231,7 +245,8 @@ def generate_example_game(
             san = board.san(move)
             board.push(move)
             uci_history.append(go_res.bestmove)
-            moves_out.append({"ply": ply, "uci": go_res.bestmove, "san": san})
+            eval_fields = _evaluate_ply(evaluator, board, chess.STARTING_FEN, uci_history, depth)
+            moves_out.append({"ply": ply, "uci": go_res.bestmove, "san": san, **eval_fields})
 
     result = board.result(claim_draw=True) if board.is_game_over(claim_draw=True) else "*"
     payload: dict[str, Any] = {
@@ -244,6 +259,8 @@ def generate_example_game(
             "hash_mb": 16,
             "max_plies": max_plies,
             "start_fen": chess.STARTING_FEN,
+            "eval_pov": "white",
+            "eval_engine": f"v4 depth {depth}",
         },
         "result": result,
         "termination": _termination_label(board, max_plies),
@@ -260,9 +277,42 @@ def _pct(t: float, total: float) -> str:
     return f"{val:.4f}%"
 
 
+@dataclass
+class PlyFrame:
+    """Per-ply metadata used to render board highlights, eval bar, and captions."""
+
+    ply: int
+    from_sq: chess.Square
+    to_sq: chess.Square
+    san: str
+    check_sq: chess.Square | None
+    eval_pct: float
+    eval_text: str
+    depth: int | None
+    seldepth: int | None
+
+
+def eval_bar_metrics(score_cp: int | None, score_mate: int | None) -> tuple[float, str]:
+    """Compute eval bar fill % (bottom-anchored, White POV) and formatted score text."""
+    if score_mate is not None:
+        pct = 98.0 if score_mate > 0 else 2.0
+        text = f"M{score_mate}" if score_mate > 0 else f"-M{abs(score_mate)}"
+        return pct, text
+    cp = 0 if score_cp is None else score_cp
+    pawns = f"{cp / 100:.2f}"
+    text = f"+{pawns}" if cp > 0 else pawns
+    pct = max(4.0, min(96.0, 50.0 + 46.0 * math.tanh(cp / 400.0)))
+    return pct, text
+
+
+def eval_fill_translate_y(pct: float) -> float:
+    """Return vertical translateY offset in px for an eval bar fill percentage."""
+    return ((100.0 - pct) / 100.0) * EVAL_TRACK_HEIGHT
+
+
 def _build_piece_timeline(
     start_fen: str, moves: list[dict[str, Any]]
-) -> tuple[list[PieceTrack], list[tuple[int, chess.Square, chess.Square, str]]]:
+) -> tuple[list[PieceTrack], list[PlyFrame]]:
     board = chess.Board(start_fen)
     tracks: dict[str, PieceTrack] = {}
     square_to_pid: dict[chess.Square, str] = {}
@@ -277,7 +327,7 @@ def _build_piece_timeline(
             tracks[pid] = PieceTrack(pid=pid, symbol=sym, init_sq=sq)
             square_to_pid[sq] = pid
 
-    highlights: list[tuple[int, chess.Square, chess.Square, str]] = []
+    frames: list[PlyFrame] = []
     for idx, entry in enumerate(moves, start=1):
         uci = entry["uci"]
         move = chess.Move.from_uci(uci)
@@ -285,7 +335,6 @@ def _build_piece_timeline(
             raise ValueError(f"Illegal move in replay data at ply {idx}: {uci}")
 
         san = entry.get("san") or board.san(move)
-        highlights.append((idx, move.from_square, move.to_square, san))
 
         is_ep = board.is_en_passant(move)
         is_castle = board.is_castling(move)
@@ -329,7 +378,23 @@ def _build_piece_timeline(
 
         board.push(move)
 
-    return list(tracks.values()), highlights
+        check_sq = board.king(board.turn) if board.is_check() else None
+        eval_pct, eval_text = eval_bar_metrics(entry.get("score_cp"), entry.get("score_mate"))
+        frames.append(
+            PlyFrame(
+                ply=idx,
+                from_sq=move.from_square,
+                to_sq=move.to_square,
+                san=san,
+                check_sq=check_sq,
+                eval_pct=eval_pct,
+                eval_text=eval_text,
+                depth=entry.get("depth"),
+                seldepth=entry.get("seldepth"),
+            )
+        )
+
+    return list(tracks.values()), frames
 
 
 def _move_keyframes(track: PieceTrack, total: float) -> str | None:
@@ -406,36 +471,128 @@ def _window_keyframes(name: str, t_start: float, t_end: float | None, total: flo
     )
 
 
-def _format_caption(ply: int, san: str, total_plies: int, result: str) -> str:
+def _format_caption(
+    ply: int, san: str, total_plies: int, result: str, termination: str | None = None
+) -> str:
     move_no = (ply + 1) // 2
     prefix = f"{move_no}." if ply % 2 == 1 else f"{move_no}..."
     text = f"Move {ply}/{total_plies}: {prefix} {san}"
-    if ply == total_plies and result != "*":
-        text += f"  ({result})"
+    if ply == total_plies:
+        if result != "*":
+            text += f" ({result})"
+        else:
+            suffix = f"stopped at {total_plies} plies" if termination != "game ended" else result
+            text += f" ({suffix})"
     return text
 
 
+def _eval_keyframes(frames: list[PlyFrame], total: float) -> str | None:
+    if not frames:
+        return None
+    cur_dy = eval_fill_translate_y(50.0)
+    stops: list[str] = [f"0% {{ transform: translate(0px, {cur_dy:.2f}px); }}"]
+    for fr in frames:
+        t0 = (fr.ply - 1) * PLY_SECONDS
+        t1 = t0 + EVAL_EASE_SECONDS
+        next_dy = eval_fill_translate_y(fr.eval_pct)
+        if t0 > 0.0:
+            stops.append(f"{_pct(t0, total)} {{ transform: translate(0px, {cur_dy:.2f}px); }}")
+        stops.append(f"{_pct(t1, total)} {{ transform: translate(0px, {next_dy:.2f}px); }}")
+        cur_dy = next_dy
+    stops.append(f"100% {{ transform: translate(0px, {cur_dy:.2f}px); }}")
+    return "@keyframes eval_fill_anim { " + " ".join(stops) + " }"
+
+
 def generate_replay_svg(game_data: dict[str, Any]) -> str:
-    """Render an animated pure-CSS SVG replay from a game JSON payload."""
+    """Render an animated pure-CSS SVG replay matching the web app board and eval bar."""
     settings = game_data.get("settings", {})
     start_fen = settings.get("start_fen", chess.STARTING_FEN)
     moves = game_data.get("moves", [])
     result = game_data.get("result", "*")
+    termination = game_data.get("termination")
     white_name = game_data.get("white", "ChessEngine v4")
     black_name = game_data.get("black", "ChessEngine v0")
 
-    tracks, highlights = _build_piece_timeline(start_fen, moves)
-    n_plies = len(highlights)
+    tracks, frames = _build_piece_timeline(start_fen, moves)
+    n_plies = len(frames)
     total = max(n_plies, 1) * PLY_SECONDS + HOLD_SECONDS
+    sans_font = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    piece_font = (
+        '"Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif'
+    )
+    init_dy = eval_fill_translate_y(50.0)
 
     css_lines: list[str] = [
-        "    .board-label { font-family: system-ui, sans-serif; font-size: 12px; "
-        "font-weight: 600; fill: #9ba3b0; }",
-        "    .caption-title { font-family: system-ui, sans-serif; font-size: 13px; "
-        "font-weight: 600; fill: #e6edf3; }",
-        "    .caption-move { font-family: system-ui, sans-serif; font-size: 13px; "
-        "font-weight: 700; fill: #7ee787; }",
+        "    :root {",
+        "      --bg: #f4f5f7;",
+        "      --surface: #ffffff;",
+        "      --border: #d5d9e0;",
+        "      --text: #1b222c;",
+        "      --muted: #5a6575;",
+        "      --sq-light: #ebecd0;",
+        "      --sq-dark: #739552;",
+        "      --sq-last: rgba(246, 246, 105, 0.55);",
+        "      --sq-check: #e05353;",
+        "      --piece-white-fill: #ffffff;",
+        "      --piece-white-stroke: #1b2028;",
+        "      --piece-black-fill: #14171c;",
+        "      --piece-black-stroke: rgba(255, 255, 255, 0.45);",
+        "    }",
+        "    @media (prefers-color-scheme: dark) {",
+        "      :root {",
+        "        --bg: #12151a;",
+        "        --surface: #1b2028;",
+        "        --border: #2c3340;",
+        "        --text: #e6ebf2;",
+        "        --muted: #98a2b3;",
+        "        --sq-light: #b9c0a8;",
+        "        --sq-dark: #5e7849;",
+        "        --sq-last: rgba(186, 202, 68, 0.5);",
+        "        --sq-check: #d94848;",
+        "        --piece-white-fill: #f8fafc;",
+        "        --piece-white-stroke: #11151c;",
+        "        --piece-black-fill: #12151a;",
+        "        --piece-black-stroke: rgba(255, 255, 255, 0.55);",
+        "      }",
+        "    }",
+        "    .svg-bg { fill: var(--bg); }",
+        "    .board-border { fill: none; stroke: var(--border); stroke-width: 2; }",
+        "    .sq-light { fill: var(--sq-light); }",
+        "    .sq-dark { fill: var(--sq-dark); }",
+        "    .last-move-sq { fill: var(--sq-last); }",
+        "    .check-sq { fill: var(--sq-check); }",
+        f"    .coord-label {{ font-family: {sans_font}; font-size: 10.5px; "
+        "font-weight: 600; fill: rgba(0, 0, 0, 0.55); }",
+        f"    .piece-glyph {{ font-family: {piece_font}; font-size: 40px; "
+        "paint-order: stroke fill; }",
+        "    .piece-white { fill: var(--piece-white-fill); "
+        "stroke: var(--piece-white-stroke); stroke-width: 1.2px; }",
+        "    .piece-black { fill: var(--piece-black-fill); "
+        "stroke: var(--piece-black-stroke); stroke-width: 0.7px; }",
+        "    .eval-track { fill: #22262c; }",
+        "    .eval-border { fill: none; stroke: var(--border); stroke-width: 1; }",
+        f"    .eval-score {{ font-family: {sans_font}; font-size: 11.5px; "
+        "font-weight: 600; font-variant-numeric: tabular-nums; fill: var(--muted); }",
+        "    .caption-card { fill: var(--surface); stroke: var(--border); stroke-width: 1; }",
+        f"    .caption-title {{ font-family: {sans_font}; font-size: 13px; "
+        "font-weight: 600; fill: var(--text); }",
+        f"    .caption-move {{ font-family: {sans_font}; font-size: 12.5px; "
+        "font-weight: 600; fill: var(--text); }",
+        f"    .caption-info {{ font-family: {sans_font}; font-size: 11.5px; "
+        "font-variant-numeric: tabular-nums; fill: var(--muted); }",
     ]
+
+    eval_kf = _eval_keyframes(frames, total)
+    if eval_kf:
+        css_lines.append("    " + eval_kf)
+        css_lines.append(
+            f"    .eval-fill {{ fill: #f2f4f7; transform: translate(0px, {init_dy:.2f}px); "
+            f"animation: eval_fill_anim {total:.2f}s ease infinite; }}"
+        )
+    else:
+        css_lines.append(
+            f"    .eval-fill {{ fill: #f2f4f7; transform: translate(0px, {init_dy:.2f}px); }}"
+        )
 
     for tr in tracks:
         ix, iy = _square_xy(tr.init_sq)
@@ -455,26 +612,22 @@ def generate_replay_svg(game_data: dict[str, Any]) -> str:
             f"opacity: {base_op};{anim_rule} }}"
         )
 
-    for idx, _fsq, _tsq, _san in highlights:
-        t_start = (idx - 1) * PLY_SECONDS
-        t_end = None if idx == n_plies else idx * PLY_SECONDS
-        css_lines.append("    " + _window_keyframes(f"hl_{idx}", t_start, t_end, total))
+    for fr in frames:
+        t_start = (fr.ply - 1) * PLY_SECONDS
+        t_end = None if fr.ply == n_plies else fr.ply * PLY_SECONDS
+        css_lines.append("    " + _window_keyframes(f"hl_{fr.ply}", t_start, t_end, total))
         css_lines.append(
-            f"    .hl_{idx} {{ opacity: 0; animation: hl_{idx} {total:.2f}s linear infinite; }}"
-        )
-
-        css_lines.append("    " + _window_keyframes(f"cap_{idx}", t_start, t_end, total))
-        css_lines.append(
-            f"    .cap_{idx} {{ opacity: 0; animation: cap_{idx} {total:.2f}s linear infinite; }}"
+            f"    .ply_{fr.ply} {{ opacity: 0; "
+            f"animation: hl_{fr.ply} {total:.2f}s linear infinite; }}"
         )
 
     if n_plies > 0:
         css_lines.append("    @keyframes cap_0 { 0%, 100% { opacity: 0; } }")
         css_lines.append(
-            f"    .cap_0 {{ opacity: 1; animation: cap_0 {total:.2f}s linear infinite; }}"
+            f"    .ply_0 {{ opacity: 1; animation: cap_0 {total:.2f}s linear infinite; }}"
         )
     else:
-        css_lines.append("    .cap_0 { opacity: 1; }")
+        css_lines.append("    .ply_0 { opacity: 1; }")
 
     css_lines.append(
         "    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
@@ -485,74 +638,120 @@ def generate_replay_svg(game_data: dict[str, Any]) -> str:
         for f_idx in range(8):
             x = BOARD_X + f_idx * SQUARE_SIZE
             y = BOARD_Y + (7 - r_idx) * SQUARE_SIZE
-            color = LIGHT_SQUARE if (f_idx + r_idx) % 2 == 1 else DARK_SQUARE
+            sq_cls = "sq-light" if (f_idx + r_idx) % 2 == 1 else "sq-dark"
             squares_svg.append(
                 f'    <rect x="{x}" y="{y}" width="{SQUARE_SIZE}" '
-                f'height="{SQUARE_SIZE}" fill="{color}"/>'
+                f'height="{SQUARE_SIZE}" class="{sq_cls}"/>'
             )
 
     coords_svg: list[str] = []
-    for f_idx, ch in enumerate("abcdefgh"):
-        cx = BOARD_X + f_idx * SQUARE_SIZE + SQUARE_SIZE // 2
-        coords_svg.append(
-            f'    <text x="{cx}" y="{BOARD_Y + 498}" '
-            f'text-anchor="middle" class="board-label">{ch}</text>'
-        )
     for r_idx in range(8):
-        cy = BOARD_Y + (7 - r_idx) * SQUARE_SIZE + 35
+        y = BOARD_Y + (7 - r_idx) * SQUARE_SIZE + 13
         coords_svg.append(
-            f'    <text x="{BOARD_X - 16}" y="{cy}" '
-            f'text-anchor="middle" class="board-label">{r_idx + 1}</text>'
+            f'    <text x="{BOARD_X + 3}" y="{y}" class="coord-label">{r_idx + 1}</text>'
+        )
+    for f_idx, ch in enumerate("abcdefgh"):
+        x = BOARD_X + f_idx * SQUARE_SIZE + SQUARE_SIZE - 4
+        y = BOARD_Y + 7 * SQUARE_SIZE + SQUARE_SIZE - 4
+        coords_svg.append(
+            f'    <text x="{x}" y="{y}" text-anchor="end" class="coord-label">{ch}</text>'
         )
 
     hl_svg: list[str] = []
-    for idx, fsq, tsq, _san in highlights:
-        fx, fy = _square_xy(fsq)
-        tx, ty = _square_xy(tsq)
+    check_svg: list[str] = []
+    for fr in frames:
+        fx, fy = _square_xy(fr.from_sq)
+        tx, ty = _square_xy(fr.to_sq)
         hl_svg.append(
-            f'    <g class="hl_{idx}">'
+            f'    <g class="ply_{fr.ply}">'
             f'<rect x="{fx}" y="{fy}" width="{SQUARE_SIZE}" height="{SQUARE_SIZE}" '
-            f'fill="{HIGHLIGHT_COLOR}" fill-opacity="0.45"/>'
+            'class="last-move-sq"/>'
             f'<rect x="{tx}" y="{ty}" width="{SQUARE_SIZE}" height="{SQUARE_SIZE}" '
-            f'fill="{HIGHLIGHT_COLOR}" fill-opacity="0.55"/>'
-            f"</g>"
+            'class="last-move-sq"/>'
+            "</g>"
         )
+        if fr.check_sq is not None:
+            kx, ky = _square_xy(fr.check_sq)
+            check_svg.append(
+                f'    <rect x="{kx}" y="{ky}" width="{SQUARE_SIZE}" height="{SQUARE_SIZE}" '
+                f'class="check-sq ply_{fr.ply}"/>'
+            )
 
     pieces_svg: list[str] = []
     for tr in tracks:
         pieces_svg.append(f'    <g class="{tr.pid}"><use href="#{tr.symbol}"/></g>')
 
-    cap_y = BOARD_Y + 544
-    captions_svg: list[str] = [
-        f'    <rect x="{BOARD_X}" y="{BOARD_Y + 514}" width="480" height="44" '
-        f'rx="8" fill="#161b22" stroke="#30363d"/>',
-        f'    <text x="{BOARD_X + 14}" y="{cap_y}" class="caption-title">'
-        f"{html.escape(white_name)} vs {html.escape(black_name)}</text>",
-        f'    <text x="{BOARD_X + 466}" y="{cap_y}" text-anchor="end" '
-        f'class="caption-move cap_0">Start position</text>',
+    eval_cx = EVAL_COL_X + EVAL_COL_WIDTH // 2
+    eval_score_y = BOARD_Y + 480
+    eval_svg: list[str] = [
+        f'    <rect x="{EVAL_TRACK_X}" y="{EVAL_TRACK_Y}" width="{EVAL_TRACK_WIDTH}" '
+        f'height="{EVAL_TRACK_HEIGHT}" rx="4" ry="4" class="eval-track"/>',
+        '    <g clip-path="url(#eval-clip)">',
+        f'      <rect x="{EVAL_TRACK_X}" y="{EVAL_TRACK_Y}" width="{EVAL_TRACK_WIDTH}" '
+        f'height="{EVAL_TRACK_HEIGHT}" class="eval-fill"/>',
+        "    </g>",
+        f'    <rect x="{EVAL_TRACK_X}" y="{EVAL_TRACK_Y}" width="{EVAL_TRACK_WIDTH}" '
+        f'height="{EVAL_TRACK_HEIGHT}" rx="4" ry="4" class="eval-border"/>',
+        f'    <text x="{eval_cx}" y="{eval_score_y}" text-anchor="middle" '
+        'class="eval-score ply_0">0.00</text>',
     ]
-    for idx, _fsq, _tsq, san in highlights:
-        label = _format_caption(idx, san, n_plies, result)
-        captions_svg.append(
-            f'    <text x="{BOARD_X + 466}" y="{cap_y}" text-anchor="end" '
-            f'class="caption-move cap_{idx}">{html.escape(label)}</text>'
+    for fr in frames:
+        eval_svg.append(
+            f'    <text x="{eval_cx}" y="{eval_score_y}" text-anchor="middle" '
+            f'class="eval-score ply_{fr.ply}">{html.escape(fr.eval_text)}</text>'
         )
 
+    card_x = EVAL_COL_X
+    card_y = BOARD_Y + 492
+    card_w = SVG_WIDTH - 2 * EVAL_COL_X
+    card_right = card_x + card_w - 14
+    captions_svg: list[str] = [
+        f'    <rect x="{card_x}" y="{card_y}" width="{card_w}" height="52" rx="8" '
+        'class="caption-card"/>',
+        f'    <text x="{card_x + 14}" y="{card_y + 31}" class="caption-title">'
+        f"{html.escape(white_name)} vs {html.escape(black_name)}</text>",
+        '    <g class="ply_0">',
+        f'      <text x="{card_right}" y="{card_y + 22}" text-anchor="end" '
+        'class="caption-move">Start position</text>',
+        f'      <text x="{card_right}" y="{card_y + 40}" text-anchor="end" '
+        'class="caption-info">Depth - · 0.00</text>',
+        "    </g>",
+    ]
+    for fr in frames:
+        label = _format_caption(fr.ply, fr.san, n_plies, result, termination)
+        depth_str = f"{fr.depth}/{fr.seldepth or fr.depth}" if fr.depth else "-"
+        info_str = f"Depth {depth_str} · {fr.eval_text}"
+        captions_svg.append(
+            f'    <g class="ply_{fr.ply}">\n'
+            f'      <text x="{card_right}" y="{card_y + 22}" text-anchor="end" '
+            f'class="caption-move">{html.escape(label)}</text>\n'
+            f'      <text x="{card_right}" y="{card_y + 40}" text-anchor="end" '
+            f'class="caption-info">{html.escape(info_str)}</text>\n'
+            "    </g>"
+        )
+
+    aria = (
+        "Replay of an example game, ChessEngine v4 (White) vs v0 (Black), "
+        "drawn like the web app's board with its eval bar"
+    )
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SVG_WIDTH} {SVG_HEIGHT}" '
         f'width="{SVG_WIDTH}" height="{SVG_HEIGHT}" role="img" '
-        f'aria-label="Animated chess game replay">',
+        f'aria-label="{html.escape(aria)}">',
         "  <style>",
         *css_lines,
         "  </style>",
         _piece_defs_svg(),
-        f'  <rect x="0" y="0" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" '
-        f'rx="14" fill="#0d1117" stroke="#30363d" stroke-width="2"/>',
+        f'  <rect x="0" y="0" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" rx="10" class="svg-bg"/>',
+        "  <g>",
+        *eval_svg,
+        "  </g>",
         "  <g>",
         *squares_svg,
         "  </g>",
         "  <g>",
         *hl_svg,
+        *check_svg,
         "  </g>",
         "  <g>",
         *coords_svg,
@@ -560,6 +759,8 @@ def generate_replay_svg(game_data: dict[str, Any]) -> str:
         "  <g>",
         *pieces_svg,
         "  </g>",
+        f'  <rect x="{BOARD_X - 2}" y="{BOARD_Y - 2}" width="{SQUARE_SIZE * 8 + 4}" '
+        f'height="{SQUARE_SIZE * 8 + 4}" rx="6" class="board-border"/>',
         "  <g>",
         *captions_svg,
         "  </g>",
@@ -713,6 +914,11 @@ def main(argv: list[str] | None = None) -> int:
     p_game.add_argument("--v0", type=Path, default=DEFAULT_V0_ENGINE)
     p_game.add_argument("--output", type=Path, default=DEFAULT_GAME_JSON)
 
+    p_evals = sub.add_parser("evals", help="Attach v4 depth-6 evaluations to example-game.json.")
+    p_evals.add_argument("--engine", type=Path, default=DEFAULT_V4_ENGINE)
+    p_evals.add_argument("--input", type=Path, default=DEFAULT_GAME_JSON)
+    p_evals.add_argument("--depth", type=int, default=6)
+
     p_replay = sub.add_parser("replay", help="Generate docs/images/replay.svg from JSON.")
     p_replay.add_argument("--input", type=Path, default=DEFAULT_GAME_JSON)
     p_replay.add_argument("--output", type=Path, default=DEFAULT_REPLAY_SVG)
@@ -741,6 +947,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "game":
         payload = generate_example_game(args.v4, args.v0, args.output)
         print(f"Wrote {args.output} ({payload['plies']} plies, result {payload['result']})")
+        return 0
+
+    if args.command == "evals":
+        payload = evaluate_existing_game(args.engine, args.input, depth=args.depth)
+        print(f"Updated evals in {args.input} ({payload['plies']} plies, depth {args.depth})")
         return 0
 
     if args.command == "replay":

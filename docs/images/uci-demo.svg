@@ -53,8 +53,8 @@
     <text x="22" y="196" class="tline t-info tl_7">info depth 4 seldepth 7 score cp 21 nodes 1153 nps 1153 time 0 pv g1f3 e7e6 d2d4 b8c6</text>
     <text x="22" y="216" class="tline t-info tl_8">info depth 5 seldepth 9 score cp 47 nodes 2530 nps 2530000 time 1 pv g1f3 g8f6 d2d4 d7d5 b1c3</text>
     <text x="22" y="236" class="tline t-info tl_9">info depth 6 seldepth 11 score cp 7 nodes 7943 nps 1985750 time 4 pv e2e4 d7d5 e4d5 g8f6 b1c3 f6d5</text>
-    <text x="22" y="256" class="tline t-info tl_10">info depth 7 seldepth 18 score cp 50 nodes 16281 nps 1809000 time 9 pv g1f3 g8f6 d2d4 d7d5 b1c3 b8c6 ...</text>
-    <text x="22" y="276" class="tline t-info tl_11">info depth 8 seldepth 17 score cp 20 nodes 31778 nps 1869294 time 17 pv e2e4 d7d5 e4e5 e7e6 d2d4 b8c6 ...</text>
+    <text x="22" y="256" class="tline t-info tl_10">info depth 7 seldepth 18 score cp 50 nodes 16281 nps 2035125 time 8 pv g1f3 g8f6 d2d4 d7d5 b1c3 b8c6 ...</text>
+    <text x="22" y="276" class="tline t-info tl_11">info depth 8 seldepth 17 score cp 20 nodes 31778 nps 1986125 time 16 pv e2e4 d7d5 e4e5 e7e6 d2d4 b8c6 ...</text>
     <text x="22" y="296" class="tline t-best tl_12">bestmove e2e4</text>
     <rect x="22" y="306" width="8" height="14" rx="1" class="cursor"/>
   </g>
