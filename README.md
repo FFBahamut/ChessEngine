@@ -11,6 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus" alt="C++17">
   <img src="https://img.shields.io/badge/Python-3.12%2B%20(tested%20on%203.14)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+ (tested on 3.14)">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License: MIT"></a>
 </p>
 
 ## ♔ What it is
@@ -26,6 +27,23 @@ ChessEngine is a standalone UCI chess engine written from scratch in C++17 with 
 - **Sanitizer-clean**: Builds with `-Wall -Wextra -Werror` and passes AddressSanitizer/UBSanitizer runs without findings.
 
 ## ♖ See it in action
+
+<p align="center">
+  <img src="docs/images/replay.svg" width="480" alt="Animated replay of ChessEngine v4 vs v0 at depth 6">
+</p>
+
+<p align="center">
+  <em>One example game of ChessEngine v4 (White) vs v0 (Black) at fixed depth 6 (120 plies) — not a measured result.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/uci-demo.svg" alt="Animated UCI depth 8 terminal session">
+</p>
+
+**How these animations are made:** Pure-CSS vector SVGs generated deterministically from [docs/images/example-game.json](docs/images/example-game.json) and captured engine output via `.venv/bin/python tools/make_readme_assets.py all` (no `<script>`, external fonts, or remote assets).
+
+<details>
+<summary>Expand copy-pasteable text captures (UCI depth 8 and perft 5)</summary>
 
 Real terminal captures from `./engine/build/engine` (UCI preamble/depths 1–3 trimmed):
 
@@ -57,6 +75,8 @@ bestmove e2e4
 $ ./engine/build/engine perft 5
 Nodes: 4865609 (15.27 ms)
 ```
+
+</details>
 
 ## ♗ Screenshots
 
@@ -254,7 +274,7 @@ Neither the C++ engine nor the local web app uses accounts, telemetry, analytics
 
 ## ♔ License
 
-License: not yet chosen.
+MIT License — see [LICENSE](LICENSE).
 
 ## ♕ More
 

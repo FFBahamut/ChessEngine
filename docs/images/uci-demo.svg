@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 888 346" width="888" height="346" role="img" aria-label="UCI engine terminal session">
+  <style>
+    .term-title { font-family: system-ui, sans-serif; font-size: 12px; font-weight: 600; fill: #8b949e; }
+    .tline { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; opacity: 1; }
+    .t-cmd { fill: #79c0ff; font-weight: 600; }
+    .t-info { fill: #c9d1d9; }
+    .t-best { fill: #7ee787; font-weight: 700; }
+    .t-ok { fill: #a5d6ff; }
+    @keyframes cursor_blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .cursor { fill: #7ee787; opacity: 1; animation: cursor_blink 1.0s step-end infinite; }
+    @keyframes tl_0 { 0% { opacity: 0; } 2.4096%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_0 { animation: tl_0 6.64s linear infinite; }
+    @keyframes tl_1 { 0%, 4.1416% { opacity: 0; } 6.6265%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_1 { animation: tl_1 6.64s linear infinite; }
+    @keyframes tl_2 { 0%, 8.3584% { opacity: 0; } 10.8434%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_2 { animation: tl_2 6.64s linear infinite; }
+    @keyframes tl_3 { 0%, 12.5753% { opacity: 0; } 15.0602%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_3 { animation: tl_3 6.64s linear infinite; }
+    @keyframes tl_4 { 0%, 16.7922% { opacity: 0; } 19.2771%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_4 { animation: tl_4 6.64s linear infinite; }
+    @keyframes tl_5 { 0%, 21.0090% { opacity: 0; } 23.4940%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_5 { animation: tl_5 6.64s linear infinite; }
+    @keyframes tl_6 { 0%, 25.2259% { opacity: 0; } 27.7108%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_6 { animation: tl_6 6.64s linear infinite; }
+    @keyframes tl_7 { 0%, 29.4428% { opacity: 0; } 31.9277%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_7 { animation: tl_7 6.64s linear infinite; }
+    @keyframes tl_8 { 0%, 33.6596% { opacity: 0; } 36.1446%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_8 { animation: tl_8 6.64s linear infinite; }
+    @keyframes tl_9 { 0%, 37.8765% { opacity: 0; } 40.3614%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_9 { animation: tl_9 6.64s linear infinite; }
+    @keyframes tl_10 { 0%, 42.0934% { opacity: 0; } 44.5783%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_10 { animation: tl_10 6.64s linear infinite; }
+    @keyframes tl_11 { 0%, 46.3102% { opacity: 0; } 48.7952%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_11 { animation: tl_11 6.64s linear infinite; }
+    @keyframes tl_12 { 0%, 50.5271% { opacity: 0; } 53.0120%, 97.7410% { opacity: 1; } 100% { opacity: 0; } }
+    .tl_12 { animation: tl_12 6.64s linear infinite; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect x="0" y="0" width="888" height="346" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+  <path d="M2 12 C2 6 6 2 12 2 L876 2 C882 2 886 6 886 12 L886 34 L2 34 Z" fill="#161b22"/>
+  <circle cx="20" cy="18" r="5.5" fill="#ff5f56"/>
+  <circle cx="38" cy="18" r="5.5" fill="#ffbd2e"/>
+  <circle cx="56" cy="18" r="5.5" fill="#27c93f"/>
+  <text x="444" y="22" text-anchor="middle" class="term-title">ChessEngine v4 — UCI</text>
+  <g>
+    <text x="22" y="56" class="tline t-cmd tl_0">$ printf &quot;uci\nisready\nposition startpos\ngo depth 8\nquit\n&quot; | ./engine/build/engine</text>
+    <text x="22" y="76" class="tline t-ok tl_1">id name ChessEngine</text>
+    <text x="22" y="96" class="tline t-ok tl_2">uciok</text>
+    <text x="22" y="116" class="tline t-ok tl_3">readyok</text>
+    <text x="22" y="136" class="tline t-info tl_4">info depth 1 seldepth 1 score cp 74 nodes 20 nps 20 time 0 pv e2e4</text>
+    <text x="22" y="156" class="tline t-info tl_5">info depth 2 seldepth 4 score cp 0 nodes 110 nps 110 time 0 pv e2e4 e7e5</text>
+    <text x="22" y="176" class="tline t-info tl_6">info depth 3 seldepth 7 score cp 59 nodes 324 nps 324 time 0 pv e2e4 d7d5 b1c3</text>
+    <text x="22" y="196" class="tline t-info tl_7">info depth 4 seldepth 7 score cp 21 nodes 1153 nps 1153 time 0 pv g1f3 e7e6 d2d4 b8c6</text>
+    <text x="22" y="216" class="tline t-info tl_8">info depth 5 seldepth 9 score cp 47 nodes 2530 nps 2530000 time 1 pv g1f3 g8f6 d2d4 d7d5 b1c3</text>
+    <text x="22" y="236" class="tline t-info tl_9">info depth 6 seldepth 11 score cp 7 nodes 7943 nps 1985750 time 4 pv e2e4 d7d5 e4d5 g8f6 b1c3 f6d5</text>
+    <text x="22" y="256" class="tline t-info tl_10">info depth 7 seldepth 18 score cp 50 nodes 16281 nps 1809000 time 9 pv g1f3 g8f6 d2d4 d7d5 b1c3 b8c6 ...</text>
+    <text x="22" y="276" class="tline t-info tl_11">info depth 8 seldepth 17 score cp 20 nodes 31778 nps 1869294 time 17 pv e2e4 d7d5 e4e5 e7e6 d2d4 b8c6 ...</text>
+    <text x="22" y="296" class="tline t-best tl_12">bestmove e2e4</text>
+    <rect x="22" y="306" width="8" height="14" rx="1" class="cursor"/>
+  </g>
+</svg>
