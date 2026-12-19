@@ -218,13 +218,20 @@ ChessEngine/
 
 The local web interface (`python -m web`) provides a responsive board with click/drag-and-drop, SAN/UCI move input, promotion picker, evaluation bar, depth/nps/PV readout, PGN/FEN export, and a live `/ws/analyze` free-analysis mode. Move and capture sounds are synthesized in the browser (no audio files), with a mute toggle and volume slider. Rules, SAN, and PGN handling stay in `web/` via `python-chess`; engine path is read from `CHESS_ENGINE_PATH` (default `engine/build/engine`).
 
-| Level | Search limit |
-| :--- | :--- |
-| 1 | `depth 2` |
-| 2 | `depth 4` |
-| 3 | `movetime 100` ms |
-| 4 | `movetime 500` ms |
-| 5 | `movetime 2000` ms |
+The web app uses **8 calibrated difficulty levels** (replacing the earlier 1–5 scale; default is **4 — Club**). Below level 8 (**Maximum**), the evaluation bar and engine depth/NPS readout stay hidden unless **Show engine info** is enabled.
+
+| Level | Name | `Skill Level` | Search cap | Stockfish 19 0.1 s/move indicator |
+| :--- | :--- | ---: | :--- | :--- |
+| 1 | Beginner | 0 | `movetime 100` ms (engine depth 1, 15 ms cap) | below 1320, not measured |
+| 2 | Casual | 4 | `movetime 100` ms (engine ~depth 2, 27 ms cap) | below 1320, not measured |
+| 3 | Improver | 7 | `movetime 100` ms (engine ~depth 3, 40 ms cap) | ~1421 `UCI_Elo` (wide margin) |
+| 4 | Club *(default)* | 10 | `movetime 100` ms (engine depth 4, 55 ms cap) | ~1486 `UCI_Elo` (wide margin) |
+| 5 | Strong club | 13 | `movetime 100` ms (engine ~depth 5, 79 ms cap) | ~2000 `UCI_Elo` (wide margin) |
+| 6 | Advanced | 16 | `movetime 100` ms (engine ~depth 6, 108 ms cap) | ~2060 `UCI_Elo` (wide margin) |
+| 7 | Expert | 19 | `movetime 100` ms (engine ~depth 8, 147 ms cap) | ~2518 `UCI_Elo` (wide margin) |
+| 8 | Maximum | 20 | `movetime 2000` ms (unhandicapped) | above 2700, not measured |
+
+**UCI strength options:** `Skill Level` (`0..20`, default `20` = full unhandicapped strength) interpolates depth/node/time caps and root candidate sampling across anchors; `SkillSeed` (`0..2147483647`, default `0` = clock-based) makes root sampling deterministic when non-zero; `UCI_LimitStrength` (`check`, default `false`) and `UCI_Elo` (`spin`, default `2000`, `min 1421`, `max 2518`, calibrated at 100 ms/move against Stockfish 19) map target Elo to `Skill Level` and take precedence over `Skill Level` when `UCI_LimitStrength` is `true`. See [docs/difficulty.md](docs/difficulty.md) for the full parameter table and calibration methodology.
 
 **Warning: this web app is local-only and must NOT be exposed to the internet.** Every move or analysis request spawns CPU work on the engine. It binds strictly to `127.0.0.1` (default port `8000`, optional `--port`), enforces `Origin` checks, strict CSP/security headers, a 64 KB body cap, at most 2 engine processes / 2 concurrent searches (`movetime <= 5000` ms, `depth <= 20`, analysis `<= 60` s), and makes zero outbound network calls at runtime. Public hosting would require rate limiting, authentication, and container isolation.
 
@@ -259,7 +266,7 @@ The local web interface (`python -m web`) provides a responsive board with click
 
 ## ♘ Limitations and ideas
 
-- **Not included**: opening book, endgame tablebases, multi-threading (`Threads` fixed at `1`), pondering, and a built-in strength limiter (`UCI_LimitStrength`).
+- **Not included**: opening book, endgame tablebases, multi-threading (`Threads` fixed at `1`), and pondering.
 - **Pending tuning**: `KingSafety` tested `INCONCLUSIVE` and remains off by default; absolute rating outside fast 0.1 s/move self-play and Stockfish ladders is not measured.
 
 ## ♙ Privacy
@@ -281,3 +288,4 @@ MIT License — see [LICENSE](LICENSE).
 - [Architecture notes](docs/ARCHITECTURE.md)
 - [Tuning log](docs/tuning-log.md)
 - [Strength ladder results](docs/strength-results.md)
+- [Difficulty & calibration model](docs/difficulty.md)

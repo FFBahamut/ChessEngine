@@ -44,6 +44,8 @@ class EngineProtocol(Protocol):
         moves_uci: list[str],
         depth: int | None = None,
         movetime_ms: int | None = None,
+        skill_level: int = 20,
+        skill_seed: int = 0,
         on_info: Callable[[EngineReplyInfo], Awaitable[None]] | None = None,
         timeout_s: float = 15.0,
     ) -> EngineSearchOutput: ...
@@ -195,6 +197,8 @@ class _UCIProcess:
         moves_uci: list[str],
         depth: int | None,
         movetime_ms: int | None,
+        skill_level: int,
+        skill_seed: int,
         on_info: Callable[[EngineReplyInfo], Awaitable[None]] | None,
         timeout_s: float,
     ) -> EngineSearchOutput:
@@ -205,6 +209,11 @@ class _UCIProcess:
             board.push(chess.Move.from_uci(uci_m))
         side_to_move = board.turn
 
+        clamped_skill = min(max(0, skill_level), 20)
+        clamped_seed = min(max(0, skill_seed), 2147483647)
+        await self._send("setoption name UCI_LimitStrength value false")
+        await self._send(f"setoption name Skill Level value {clamped_skill}")
+        await self._send(f"setoption name SkillSeed value {clamped_seed}")
         await self._send("isready")
         await self._read_until("readyok", timeout_s=5.0)
 
@@ -337,6 +346,8 @@ class UCIEngineBridge:
         moves_uci: list[str],
         depth: int | None = None,
         movetime_ms: int | None = None,
+        skill_level: int = 20,
+        skill_seed: int = 0,
         on_info: Callable[[EngineReplyInfo], Awaitable[None]] | None = None,
         timeout_s: float = 15.0,
     ) -> EngineSearchOutput:
@@ -354,6 +365,8 @@ class UCIEngineBridge:
                     moves_uci=moves_uci,
                     depth=capped_depth,
                     movetime_ms=capped_ms,
+                    skill_level=skill_level,
+                    skill_seed=skill_seed,
                     on_info=on_info,
                     timeout_s=capped_timeout,
                 )
@@ -368,6 +381,8 @@ class UCIEngineBridge:
                         moves_uci=moves_uci,
                         depth=capped_depth,
                         movetime_ms=capped_ms,
+                        skill_level=skill_level,
+                        skill_seed=skill_seed,
                         on_info=on_info,
                         timeout_s=capped_timeout,
                     )

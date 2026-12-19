@@ -41,11 +41,15 @@
 
   const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
+  const STORAGE_LEVEL_KEY = "chessengine_level";
+
   const state = {
     gameId: null,
     fen: START_FEN,
     playerColor: "white",
-    level: 3,
+    level: 4,
+    levelName: "Club",
+    levels: [],
     turn: "white",
     movesSan: [],
     movesUci: [],
@@ -520,8 +524,13 @@
   const newGameForm = document.getElementById("new-game-form");
   const ngColorEl = document.getElementById("ng-color");
   const ngLevelEl = document.getElementById("ng-level");
+  const ngLevelDescEl = document.getElementById("ng-level-desc");
   const ngFenEl = document.getElementById("ng-fen");
   const ngCancelEl = document.getElementById("ng-cancel");
+  const evalWrapperEl = document.getElementById("eval-wrapper");
+  const engineInfoCardEl = document.getElementById("engine-info-card");
+  const chkShowEngineInfoEl = document.getElementById("chk-show-engine-info");
+  const showEngineInfoRowEl = document.getElementById("show-engine-info-row");
   const promoDialog = document.getElementById("promo-dialog");
 
   function announce(msg) {
@@ -532,6 +541,43 @@
     moveErrorEl.textContent = msg || "";
   }
 
+  function getSavedLevel() {
+    try {
+      const raw = window.localStorage ? window.localStorage.getItem(STORAGE_LEVEL_KEY) : null;
+      const parsed = raw ? Number(raw) : NaN;
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 8) {
+        return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 4;
+  }
+
+  function saveSelectedLevel(levelId) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(STORAGE_LEVEL_KEY, String(levelId));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function updateLevelDescription() {
+    const selectedId = Number(ngLevelEl.value);
+    const found = state.levels.find((lvl) => lvl.id === selectedId);
+    ngLevelDescEl.textContent = found ? found.description : "";
+  }
+
+  function updateEngineVisibility() {
+    const isMaxOrAnalysis = state.analysisMode || state.level >= 8;
+    const showInfo = isMaxOrAnalysis || Boolean(chkShowEngineInfoEl && chkShowEngineInfoEl.checked);
+    if (evalWrapperEl) evalWrapperEl.classList.toggle("hidden", !showInfo);
+    if (engineInfoCardEl) engineInfoCardEl.classList.toggle("hidden", !showInfo);
+    if (showEngineInfoRowEl) showEngineInfoRowEl.classList.toggle("hidden", isMaxOrAnalysis);
+  }
+
   function setThinking(flag) {
     state.thinking = flag;
     thinkingEl.classList.toggle("hidden", !flag);
@@ -539,7 +585,7 @@
       ? "Thinking..."
       : state.analysisMode
       ? "Analysis"
-      : `Level ${state.level}`;
+      : state.levelName || `Level ${state.level}`;
   }
 
   function updateEvalDisplay(info) {
@@ -704,6 +750,7 @@
     btnUndo.disabled = state.analysisMode || state.thinking || state.movesUci.length === 0;
     btnResign.disabled = state.analysisMode || state.thinking || state.gameOver;
     btnStopAnalysis.classList.toggle("hidden", !state.analysisMode);
+    updateEngineVisibility();
 
     if (state.gameOver && !state.analysisMode) {
       gameOverEl.classList.remove("hidden");
@@ -720,6 +767,7 @@
     state.fen = data.fen;
     state.playerColor = data.player_color;
     state.level = data.level;
+    state.levelName = data.level_name || `Level ${data.level}`;
     state.turn = data.turn;
     state.movesSan = data.moves_san || [];
     state.movesUci = data.moves_uci || [];
@@ -978,7 +1026,7 @@
       startAnalysisStream();
     } else {
       closeAnalysisSocket();
-      engineStatusEl.textContent = `Level ${state.level}`;
+      engineStatusEl.textContent = state.levelName || `Level ${state.level}`;
       renderAll();
     }
   }
@@ -986,11 +1034,17 @@
   // --- Event Listeners ---
   btnNewGame.addEventListener("click", () => newGameDialog.showModal());
   ngCancelEl.addEventListener("click", () => newGameDialog.close());
+  ngLevelEl.addEventListener("change", () => updateLevelDescription());
+  if (chkShowEngineInfoEl) {
+    chkShowEngineInfoEl.addEventListener("change", () => updateEngineVisibility());
+  }
 
   newGameForm.addEventListener("submit", (ev) => {
     ev.preventDefault();
     newGameDialog.close();
-    startNewGame(ngColorEl.value, ngLevelEl.value, ngFenEl.value);
+    const chosenLevel = Number(ngLevelEl.value) || 4;
+    saveSelectedLevel(chosenLevel);
+    startNewGame(ngColorEl.value, chosenLevel, ngFenEl.value);
   });
 
   promoDialog.querySelectorAll("button[data-promo]").forEach((btn) => {
@@ -1119,9 +1173,42 @@
     URL.revokeObjectURL(url);
   });
 
-  // Boot initial game
-  if (window.ChessSounds) {
-    window.ChessSounds.initControls();
+  async function loadLevelsAndBoot() {
+    if (window.ChessSounds) {
+      window.ChessSounds.initControls();
+    }
+    let initialLevel = getSavedLevel();
+    try {
+      const res = await fetch("/api/levels");
+      if (res.ok) {
+        const levels = await res.json();
+        if (Array.isArray(levels) && levels.length > 0) {
+          state.levels = levels;
+          ngLevelEl.textContent = "";
+          for (const lvl of levels) {
+            const opt = document.createElement("option");
+            opt.value = String(lvl.id);
+            opt.textContent = `${lvl.id}. ${lvl.name}`;
+            ngLevelEl.appendChild(opt);
+          }
+          const valid = levels.some((l) => l.id === initialLevel);
+          if (!valid) initialLevel = 4;
+          ngLevelEl.value = String(initialLevel);
+          updateLevelDescription();
+        }
+      }
+    } catch {
+      // Fallback if levels endpoint unreachable during offline mock
+    }
+    if (ngLevelEl.options.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = String(initialLevel);
+      opt.textContent = `Level ${initialLevel}`;
+      ngLevelEl.appendChild(opt);
+      ngLevelEl.value = String(initialLevel);
+    }
+    startNewGame("white", initialLevel, "");
   }
-  startNewGame("white", 3, "");
+
+  loadLevelsAndBoot();
 })();

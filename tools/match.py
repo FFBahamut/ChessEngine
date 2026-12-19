@@ -354,6 +354,7 @@ def run_match(
     sprt_params: tuple[float, float, float, float] | None = None,
     log_jsonl_path: Path | None = None,
     verbose: bool = False,
+    vary_skill_seed: bool = False,
 ) -> MatchSummary:
     start_time = time.monotonic()
     workers_count = min(max(1, concurrency), 4)
@@ -390,8 +391,16 @@ def run_match(
                 for offset in range(games_in_pair):
                     game_idx = pair_idx * 2 + offset
                     e1_white = offset == 0
-                    _apply_options(slot.c1, opts1, slot.ranges1)
-                    _apply_options(slot.c2, opts2, slot.ranges2)
+                    eff_opts1 = dict(opts1)
+                    eff_opts2 = dict(opts2)
+                    if vary_skill_seed:
+                        base_seed = (seed or 1) * 10000
+                        if "skillseed" in slot.ranges1:
+                            eff_opts1["SkillSeed"] = base_seed + game_idx * 2 + 1
+                        if "skillseed" in slot.ranges2:
+                            eff_opts2["SkillSeed"] = base_seed + game_idx * 2 + 2
+                    _apply_options(slot.c1, eff_opts1, slot.ranges1)
+                    _apply_options(slot.c2, eff_opts2, slot.ranges2)
                     slot.c1.isready()
                     slot.c2.isready()
 
@@ -587,6 +596,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME=VALUE",
         help="UCI option to send to engine2 before each game (repeatable)",
     )
+    parser.add_argument(
+        "--vary-skill-seed",
+        action="store_true",
+        help="Vary SkillSeed per game deterministically from --seed",
+    )
     parser.add_argument("--quiet", action="store_true", help="Suppress per-game progress output")
     args = parser.parse_args(argv)
 
@@ -611,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
         sprt_params=sprt_params,  # type: ignore[arg-type]
         log_jsonl_path=args.log_jsonl,
         verbose=not args.quiet,
+        vary_skill_seed=args.vary_skill_seed,
     )
     llr_str = f"{summary.llr:.3f}" if summary.llr is not None else "N/A"
     print(

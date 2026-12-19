@@ -26,6 +26,7 @@ class FakeEngine:
         self.active_searches = 0
         self.cancelled_searches = 0
         self.shutdown_called = False
+        self.search_calls: list[dict[str, object]] = []
 
     async def health(self) -> tuple[bool, str | None]:
         return (not self.fail_search, "FakeEngine" if not self.fail_search else None)
@@ -46,11 +47,22 @@ class FakeEngine:
         moves_uci: list[str],
         depth: int | None = None,
         movetime_ms: int | None = None,
+        skill_level: int = 20,
+        skill_seed: int = 0,
         on_info: Callable[[EngineReplyInfo], Awaitable[None]] | None = None,
         timeout_s: float = 15.0,
     ) -> EngineSearchOutput:
         if self.fail_search:
             raise EngineUnavailableError("Simulated engine failure")
+        self.search_calls.append(
+            {
+                "depth": depth,
+                "movetime_ms": movetime_ms,
+                "skill_level": skill_level,
+                "skill_seed": skill_seed,
+                "is_analysis": on_info is not None,
+            }
+        )
         self.active_searches += 1
         try:
             board = chess.Board(initial_fen)
@@ -154,7 +166,7 @@ def test_create_move_undo_resign_and_pgn() -> None:
         text = pgn.text
         assert '[Event "ChessEngine Web Game"]' in text
         assert '[White "Human"]' in text
-        assert '[Black "ChessEngine v4"]' in text
+        assert '[Black "ChessEngine v4 (Casual)"]' in text
         assert '[Result "0-1"]' in text
 
         # Black game: engine moves first automatically
@@ -162,9 +174,11 @@ def test_create_move_undo_resign_and_pgn() -> None:
         assert rb.status_code == 200
         gb = rb.json()
         assert gb["player_color"] == "black"
+        assert gb["level"] == 1
+        assert gb["level_name"] == "Beginner"
         assert gb["turn"] == "black"
         assert len(gb["moves_uci"]) == 1
-        assert gb["engine_info"]["depth"] == 2
+        assert gb["engine_info"]["depth"] == 4
 
 
 def test_out_of_turn_rejected() -> None:
@@ -371,3 +385,142 @@ def test_classify_san_with_node() -> None:
     )
     proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_levels_endpoint_validation_and_pgn_names() -> None:
+    client, eng, _ = _make_client()
+    with client:
+        lvls_res = client.get("/api/levels")
+        assert lvls_res.status_code == 200
+        lvls = lvls_res.json()
+        assert len(lvls) == 8
+        assert [lvl["name"] for lvl in lvls] == [
+            "Beginner",
+            "Casual",
+            "Improver",
+            "Club",
+            "Strong club",
+            "Advanced",
+            "Expert",
+            "Maximum",
+        ]
+        assert [lvl["skill"] for lvl in lvls] == [0, 4, 7, 10, 13, 16, 19, 20]
+        assert lvls[0]["measured_elo_note"] is None
+        assert lvls[1]["measured_elo_note"] is None
+        assert lvls[7]["measured_elo_note"] is None
+        for measured_lvl in lvls[2:7]:
+            assert measured_lvl["measured_elo_note"] is not None
+
+        # Invalid levels rejected with 422
+        for bad_level in (0, 9, "abc"):
+            bad = client.post("/api/games", json={"color": "white", "level": bad_level})
+            assert bad.status_code == 422
+
+        # Old clients sending 1..5 work without crashing and carry level names
+        for lvl_id, exp_name in ((1, "Beginner"), (5, "Strong club")):
+            g = client.post("/api/games", json={"color": "white", "level": lvl_id})
+            assert g.status_code == 200
+            data = g.json()
+            assert data["level_name"] == exp_name
+            pgn = client.get(f"/api/games/{data['id']}/pgn")
+            assert f'[Black "ChessEngine v4 ({exp_name})"]' in pgn.text
+
+
+def test_no_setting_leak_and_analysis_at_full_strength() -> None:
+    client, eng, _ = _make_client()
+    with client:
+        # Start Beginner (level 1 -> skill 0) and play e2e4
+        g1 = client.post("/api/games", json={"color": "white", "level": 1}).json()
+        assert client.post(f"/api/games/{g1['id']}/move", json={"uci": "e2e4"}).status_code == 200
+        assert eng.search_calls[-1]["skill_level"] == 0
+        assert int(eng.search_calls[-1]["skill_seed"]) >= 1
+
+        # Analysis after Beginner game must run at Skill Level 20 and SkillSeed 0
+        with client.websocket_connect("/ws/analyze") as ws:
+            ws.send_json(
+                {
+                    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+                    "movetime": 100,
+                }
+            )
+            while True:
+                msg = ws.receive_json()
+                if msg["type"] in {"bestmove", "error"}:
+                    break
+        assert eng.search_calls[-1]["is_analysis"] is True
+        assert eng.search_calls[-1]["skill_level"] == 20
+        assert eng.search_calls[-1]["skill_seed"] == 0
+
+        # Subsequent Club (level 4 -> skill 10) game gets its own skill + random seed
+        g4 = client.post("/api/games", json={"color": "white", "level": 4}).json()
+        assert client.post(f"/api/games/{g4['id']}/move", json={"uci": "d2d4"}).status_code == 200
+        assert eng.search_calls[-1]["skill_level"] == 10
+        assert int(eng.search_calls[-1]["skill_seed"]) >= 1
+
+
+def test_uci_process_sends_skill_setoption_before_every_search() -> None:
+    from web.engine_bridge import _UCIProcess
+
+    proc = _UCIProcess(Path("/nonexistent"))
+    sent: list[str] = []
+
+    async def fake_start() -> None:
+        return None
+
+    async def fake_send(cmd: str) -> None:
+        sent.append(cmd)
+
+    async def fake_read_until(prefix: str, timeout_s: float = 5.0) -> list[str]:
+        return ["readyok"] if prefix == "readyok" else []
+
+    read_seq = iter(["info depth 1 score cp 20 nodes 20 nps 20 time 0 pv e2e4", "bestmove e2e4"])
+
+    async def fake_readline(timeout_s: float = 5.0) -> str:
+        return next(read_seq)
+
+    proc.start = fake_start  # type: ignore[method-assign]
+    proc._send = fake_send  # type: ignore[method-assign]
+    proc._read_until = fake_read_until  # type: ignore[method-assign]
+    proc._readline = fake_readline  # type: ignore[method-assign]
+
+    asyncio.run(
+        proc.run_search(
+            initial_fen=chess.STARTING_FEN,
+            moves_uci=[],
+            depth=None,
+            movetime_ms=100,
+            skill_level=0,
+            skill_seed=99,
+            on_info=None,
+            timeout_s=5.0,
+        )
+    )
+    assert "setoption name Skill Level value 0" in sent
+    assert "setoption name SkillSeed value 99" in sent
+
+    sent.clear()
+    read_seq = iter(["info depth 6 score cp 7 nodes 7943 nps 7943 time 1 pv e2e4", "bestmove e2e4"])
+    asyncio.run(
+        proc.run_search(
+            initial_fen=chess.STARTING_FEN,
+            moves_uci=[],
+            depth=None,
+            movetime_ms=500,
+            skill_level=20,
+            skill_seed=0,
+            on_info=None,
+            timeout_s=5.0,
+        )
+    )
+    assert "setoption name Skill Level value 20" in sent
+    assert "setoption name SkillSeed value 0" in sent
+
+
+def test_frontend_levels_no_innerhtml_and_info_toggle() -> None:
+    static_dir = Path(__file__).resolve().parent.parent / "web" / "static"
+    index_html = (static_dir / "index.html").read_text(encoding="utf-8")
+    app_js = (static_dir / "app.js").read_text(encoding="utf-8")
+    assert 'id="chk-show-engine-info"' in index_html
+    assert 'id="ng-level-desc"' in index_html
+    assert "innerHTML" not in app_js
+    assert "/api/levels" in app_js

@@ -16,6 +16,7 @@ struct SearchLimits {
     int64_t binc_ms = 0;
     int movestogo = 0;
     bool infinite = false;
+    int64_t hard_cap_ms = 0;
 };
 
 class TimeManager {

@@ -12,10 +12,17 @@ from datetime import UTC, datetime
 
 import chess
 
-from .models import ENGINE_DISPLAY_NAME, MAX_GAME_MOVES, EngineReplyInfo, GameStateResponse
+from .models import (
+    ENGINE_DISPLAY_NAME,
+    LEVEL_BY_ID,
+    MAX_GAME_MOVES,
+    EngineReplyInfo,
+    GameStateResponse,
+)
 
 MAX_GAMES = 20
 IDLE_TTL_SECONDS = 3600.0
+_SEED_RNG = random.SystemRandom()
 
 
 class GameNotFoundError(KeyError):
@@ -32,6 +39,8 @@ class GameRecord:
     initial_fen: str
     player_color: chess.Color
     level: int
+    level_name: str
+    skill_seed: int
     board: chess.Board
     created_date: str
     last_accessed: float
@@ -64,6 +73,7 @@ class GameRecord:
             fen=self.board.fen(),
             player_color="white" if self.player_color == chess.WHITE else "black",
             level=self.level,
+            level_name=self.level_name,
             turn="white" if self.board.turn == chess.WHITE else "black",
             moves_san=list(self.moves_san),
             moves_uci=list(self.moves_uci),
@@ -77,8 +87,9 @@ class GameRecord:
 
     def to_pgn(self) -> str:
         _, result, _ = self.check_termination()
-        white_name = "Human" if self.player_color == chess.WHITE else ENGINE_DISPLAY_NAME
-        black_name = ENGINE_DISPLAY_NAME if self.player_color == chess.WHITE else "Human"
+        engine_label = f"{ENGINE_DISPLAY_NAME} ({self.level_name})"
+        white_name = "Human" if self.player_color == chess.WHITE else engine_label
+        black_name = engine_label if self.player_color == chess.WHITE else "Human"
 
         headers = [
             '[Event "ChessEngine Web Game"]',
@@ -145,7 +156,20 @@ class GameStore:
         color: str,
         level: int,
         fen: str | None = None,
+        skill_seed: int | None = None,
     ) -> GameRecord:
+        if level not in LEVEL_BY_ID:
+            raise ValueError(f"Invalid level: {level}")
+        level_info = LEVEL_BY_ID[level]
+        resolved_seed = (
+            skill_seed
+            if skill_seed is not None
+            else (
+                0
+                if level_info.seed_policy == "deterministic"
+                else _SEED_RNG.randint(1, 2147483647)
+            )
+        )
         if fen is not None:
             try:
                 board = chess.Board(fen)
@@ -174,6 +198,8 @@ class GameStore:
             initial_fen=initial_fen,
             player_color=player_color,
             level=level,
+            level_name=level_info.name,
+            skill_seed=resolved_seed,
             board=board,
             created_date=datetime.now(UTC).strftime("%Y.%m.%d"),
             last_accessed=self._clock(),

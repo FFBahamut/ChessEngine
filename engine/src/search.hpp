@@ -26,6 +26,19 @@ struct SearchOptions {
     bool use_king_safety = false;
     int hash_mb = 16;
     int threads = 1;
+    int skill_level = 20;
+    int32_t skill_seed = 0;
+    bool limit_strength = false;
+    int uci_elo = 2000;
+};
+
+struct SkillParams {
+    int max_depth = 64;
+    uint64_t max_nodes = 0;
+    int64_t movetime_cap_ms = 0;
+    int candidate_count = 1;
+    int margin_cp = 0;
+    int temperature_cp = 0;
 };
 
 struct SearchResult {
@@ -50,7 +63,25 @@ public:
 
     SearchResult search(Position& pos, const SearchLimits& limits, bool print_info = true);
 
+    static SkillParams skill_params_for_level(int skill_level);
+    static int skill_from_uci_elo(int elo);
+    int effective_skill_level() const;
+
 private:
+    struct RootCandidate {
+        Move move = MOVE_NONE;
+        int score = 0;
+        std::vector<Move> pv;
+    };
+
+    SearchResult search_handicapped(Position& pos, const SearchLimits& limits, bool print_info,
+                                    int eff_skill);
+    bool search_root_excluding(Position& pos, int depth, int alpha, int beta,
+                               const std::vector<Move>& excluded, Move& out_best, int& out_score,
+                               std::vector<Move>& out_pv);
+    static Move pick_skill_candidate(const std::vector<RootCandidate>& candidates,
+                                     const SkillParams& params, uint64_t pos_key,
+                                     int eff_skill, int32_t skill_seed);
     int negamax(Position& pos, int depth, int ply, int alpha, int beta, bool pv_node,
                 bool allow_null);
     int qsearch(Position& pos, int ply, int alpha, int beta);

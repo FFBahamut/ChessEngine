@@ -45,7 +45,20 @@
   - `final` (`v4`, 3 runs): `77,819` nodes, `4,105,496`–`4,300,075` nps (`88.7%` fewer nodes to depth 6)
   - *Bench reliability note*: Because depth-6 bench finishes in only ~72–74 ms (`v0`) and ~18–19 ms (`v4`), runs this short are sensitive to timer resolution and OS scheduling jitter, so single-run NPS is noisy and not a stable standalone throughput benchmark. In addition, `v4` evaluates `Mobility` and `SEE` on fewer pruned nodes (`77,819` vs `686,874`), which lowers NPS while cutting time-to-depth-6 by roughly 4x.
 
-## 4. Exact Reproduction Commands
+## 4. `v5` (Skill Level 20) vs `v4` Full-Strength Regression Check
+
+- **Date**: 2026-12-19
+- **200-game match (`v5` with `Skill Level=20` vs `v4`, 50 ms/move, `concurrency=4`, `seed 8800`, no SPRT)**:
+  - **Games**: `200`
+  - **W / D / L**: `71 / 48 / 81`
+  - **Score**: `47.5%`
+  - **Elo**: `-17.4 ± 42.2` (`256.6 s` wall time) — error margin spans zero (`[-59.6, +24.8]`), showing no statistically significant difference at full strength.
+- **Bench comparison (10 positions at depth 6)**:
+  - `v5` (`engine/build-baselines/v5/engine`): `77,819` nodes @ `4,025,962` nps
+  - `v4` (`engine/build-baselines/v4/engine`): `77,819` nodes @ `4,135,596` nps
+  - Node counts match identically; single short depth-6 runs (~19 ms) are noisy for throughput comparison.
+
+## 5. Exact Reproduction Commands
 
 ```bash
 # Generate openings
@@ -68,4 +81,7 @@
 
 # Cumulative 400-game match
 .venv/bin/python tools/match.py --engine1 ./engine/build/engine --engine2 ./engine/build-baselines/v0/engine --openings data/openings.epd --concurrency 4 --movetime 50 --games 400 --seed 301
+
+# v5 (Skill Level=20) vs v4 regression check (200 games, no SPRT)
+.venv/bin/python tools/match.py --engine1 engine/build-baselines/v5/engine --engine2 engine/build-baselines/v4/engine --my-option "Skill Level=20" --games 200 --movetime 50 --concurrency 4 --openings data/openings.epd --seed 8800 --log-jsonl logs/tuning.jsonl
 ```

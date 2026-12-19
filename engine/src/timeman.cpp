@@ -21,20 +21,31 @@ void TimeManager::start(const SearchLimits& limits, int side_to_move) {
         has_time_limit_ = true;
         hard_limit_ms_ = std::max<int64_t>(1, limits.movetime_ms - 10);
         soft_limit_ms_ = hard_limit_ms_;
-        return;
+    } else {
+        int64_t remaining = (side_to_move == 0) ? limits.wtime_ms : limits.btime_ms;
+        int64_t inc = (side_to_move == 0) ? limits.winc_ms : limits.binc_ms;
+        if (remaining > 0) {
+            has_time_limit_ = true;
+            int64_t overhead = 25;
+            int64_t usable = std::max<int64_t>(1, remaining - overhead);
+            int mtg = (limits.movestogo > 0) ? limits.movestogo : 28;
+            int64_t alloc = usable / mtg + (inc * 3) / 4;
+            alloc = std::clamp<int64_t>(alloc, 5, std::max<int64_t>(5, usable / 2));
+            hard_limit_ms_ = std::min(alloc * 2, usable);
+            soft_limit_ms_ = std::max<int64_t>(5, (alloc * 3) / 4);
+        }
     }
 
-    int64_t remaining = (side_to_move == 0) ? limits.wtime_ms : limits.btime_ms;
-    int64_t inc = (side_to_move == 0) ? limits.winc_ms : limits.binc_ms;
-    if (remaining > 0) {
-        has_time_limit_ = true;
-        int64_t overhead = 25;
-        int64_t usable = std::max<int64_t>(1, remaining - overhead);
-        int mtg = (limits.movestogo > 0) ? limits.movestogo : 28;
-        int64_t alloc = usable / mtg + (inc * 3) / 4;
-        alloc = std::clamp<int64_t>(alloc, 5, std::max<int64_t>(5, usable / 2));
-        hard_limit_ms_ = std::min(alloc * 2, usable);
-        soft_limit_ms_ = std::max<int64_t>(5, (alloc * 3) / 4);
+    if (limits.hard_cap_ms > 0) {
+        int64_t cap = std::max<int64_t>(1, limits.hard_cap_ms);
+        if (!has_time_limit_) {
+            has_time_limit_ = true;
+            hard_limit_ms_ = cap;
+            soft_limit_ms_ = cap;
+        } else {
+            hard_limit_ms_ = std::min(hard_limit_ms_, cap);
+            soft_limit_ms_ = std::min(soft_limit_ms_, cap);
+        }
     }
 }
 

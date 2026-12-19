@@ -145,6 +145,24 @@ void handle_setoption(Searcher& searcher, const std::vector<std::string>& tokens
     } else if (name == "mobility") {
         if (value == "true" || value == "1") opts.use_mobility = true;
         else if (value == "false" || value == "0") opts.use_mobility = false;
+    } else if (name == "skill level") {
+        int64_t v = 0;
+        if (parse_int64(value, v)) {
+            opts.skill_level = int(std::clamp<int64_t>(v, 0, 20));
+        }
+    } else if (name == "skillseed") {
+        int64_t v = 0;
+        if (parse_int64(value, v)) {
+            opts.skill_seed = int32_t(std::clamp<int64_t>(v, 0, 2147483647LL));
+        }
+    } else if (name == "uci_limitstrength") {
+        if (value == "true" || value == "1") opts.limit_strength = true;
+        else if (value == "false" || value == "0") opts.limit_strength = false;
+    } else if (name == "uci_elo") {
+        int64_t v = 0;
+        if (parse_int64(value, v)) {
+            opts.uci_elo = int(std::clamp<int64_t>(v, 1421, 2518));
+        }
     }
     searcher.set_options(opts);
 }
@@ -227,6 +245,10 @@ void loop() {
                       << "option name SEE type check default true\n"
                       << "option name Mobility type check default true\n"
                       << "option name KingSafety type check default false\n"
+                      << "option name Skill Level type spin default 20 min 0 max 20\n"
+                      << "option name SkillSeed type spin default 0 min 0 max 2147483647\n"
+                      << "option name UCI_LimitStrength type check default false\n"
+                      << "option name UCI_Elo type spin default 2000 min 1421 max 2518\n"
                       << "uciok\n"
                       << std::flush;
         } else if (cmd == "isready") {

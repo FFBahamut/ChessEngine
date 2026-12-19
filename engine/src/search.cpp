@@ -5,6 +5,8 @@
 #include "movegen.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <iostream>
 #include <sstream>
@@ -28,6 +30,48 @@ std::string format_score(int score) {
         return "mate -" + std::to_string(moves);
     }
     return "cp " + std::to_string(score);
+}
+
+struct SkillAnchor {
+    int skill;
+    int max_depth;
+    uint64_t max_nodes;
+    int64_t movetime_cap_ms;
+    int candidate_count;
+    int margin_cp;
+    int temperature_cp;
+};
+
+constexpr std::array<SkillAnchor, 5> SKILL_TABLE = {{
+    {0,  1,      0ULL,  15, 6, 600, 300},
+    {5,  2,      0ULL,  30, 5, 260, 130},
+    {10, 4,   8000ULL,  55, 4, 120,  60},
+    {15, 6,  25000ULL,  95, 3,  55,  28},
+    {20, 8,  70000ULL, 160, 2,  22,  11},
+}};
+
+struct EloAnchor {
+    int elo;
+    int skill;
+};
+
+// Measured 50% Stockfish-19 anchor points at 100 ms/move (steps 3..7 of calibration).
+constexpr std::array<EloAnchor, 5> UCI_ELO_TABLE = {{
+    {1421, 7},
+    {1486, 10},
+    {2000, 13},
+    {2060, 16},
+    {2518, 19},
+}};
+
+std::atomic<uint64_t> g_clock_salt{1};
+
+uint64_t splitmix64_next(uint64_t& state) {
+    state += 0x9e3779b97f4a7c15ULL;
+    uint64_t z = state;
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+    return z ^ (z >> 31);
 }
 
 }  // namespace
@@ -457,6 +501,11 @@ int Searcher::negamax(Position& pos, int depth, int ply, int alpha, int beta, bo
 }
 
 SearchResult Searcher::search(Position& pos, const SearchLimits& limits, bool print_info) {
+    int eff_skill = effective_skill_level();
+    if (eff_skill < 20) {
+        return search_handicapped(pos, limits, print_info, eff_skill);
+    }
+
     SearchResult result;
     nodes_ = 0;
     seldepth_ = 0;
@@ -546,6 +595,359 @@ SearchResult Searcher::search(Position& pos, const SearchLimits& limits, bool pr
 
         if (!timeman_.can_start_next_iteration(d)) {
             break;
+        }
+    }
+
+    result.nodes = nodes_;
+    result.time_ms = timeman_.elapsed_ms();
+    return result;
+}
+
+int Searcher::skill_from_uci_elo(int elo) {
+    int clamped = std::clamp(elo, UCI_ELO_TABLE.front().elo, UCI_ELO_TABLE.back().elo);
+    for (size_t i = 0; i + 1 < UCI_ELO_TABLE.size(); ++i) {
+        const EloAnchor& a = UCI_ELO_TABLE[i];
+        const EloAnchor& b = UCI_ELO_TABLE[i + 1];
+        if (clamped >= a.elo && clamped <= b.elo) {
+            double t = double(clamped - a.elo) / double(b.elo - a.elo);
+            int s = int(std::lround(double(a.skill) + t * double(b.skill - a.skill)));
+            return std::clamp(s, 0, 20);
+        }
+    }
+    return UCI_ELO_TABLE.back().skill;
+}
+
+int Searcher::effective_skill_level() const {
+    if (options_.limit_strength) {
+        return skill_from_uci_elo(options_.uci_elo);
+    }
+    return std::clamp(options_.skill_level, 0, 20);
+}
+
+SkillParams Searcher::skill_params_for_level(int skill_level) {
+    int s = std::clamp(skill_level, 0, 20);
+    if (s >= 20) {
+        return SkillParams{};
+    }
+
+    for (size_t i = 0; i + 1 < SKILL_TABLE.size(); ++i) {
+        const SkillAnchor& a = SKILL_TABLE[i];
+        const SkillAnchor& b = SKILL_TABLE[i + 1];
+        if (s >= a.skill && s <= b.skill) {
+            double t = double(s - a.skill) / double(b.skill - a.skill);
+            auto lerp_i = [t](int x, int y) {
+                return int(std::lround(double(x) + t * double(y - x)));
+            };
+            SkillParams p;
+            p.max_depth = std::clamp(lerp_i(a.max_depth, b.max_depth), 1, 64);
+            p.max_nodes = uint64_t(std::max<int64_t>(
+                0, std::llround(double(a.max_nodes) + t * (double(b.max_nodes) - double(a.max_nodes)))));
+            p.movetime_cap_ms = std::max<int64_t>(
+                1, std::llround(double(a.movetime_cap_ms) +
+                                t * (double(b.movetime_cap_ms) - double(a.movetime_cap_ms))));
+            p.candidate_count = std::clamp(lerp_i(a.candidate_count, b.candidate_count), 1, 6);
+            p.margin_cp = std::max(0, lerp_i(a.margin_cp, b.margin_cp));
+            p.temperature_cp = std::max(0, lerp_i(a.temperature_cp, b.temperature_cp));
+            return p;
+        }
+    }
+    return SkillParams{};
+}
+
+bool Searcher::search_root_excluding(Position& pos, int depth, int alpha, int beta,
+                                     const std::vector<Move>& excluded, Move& out_best,
+                                     int& out_score, std::vector<Move>& out_pv) {
+    if (timeman_.check_stop(nodes_)) {
+        return false;
+    }
+
+    MoveList all_moves;
+    generate_legal(pos, all_moves);
+    MoveList moves;
+    for (int i = 0; i < all_moves.size(); ++i) {
+        Move m = all_moves[i];
+        bool is_excl = false;
+        for (Move ex : excluded) {
+            if (ex == m) {
+                is_excl = true;
+                break;
+            }
+        }
+        if (!is_excl) {
+            moves.push(m);
+        }
+    }
+    if (moves.empty()) {
+        return false;
+    }
+
+    Move tt_move = MOVE_NONE;
+    if (excluded.empty()) {
+        TTEntry tte;
+        if (tt_.probe(pos.key(), tte)) {
+            tt_move = tte.move;
+        }
+    }
+
+    std::array<int, 256> scores{};
+    score_moves(pos, moves, tt_move, 0, scores);
+
+    bool in_check = pos.in_check();
+    int best_score = -SCORE_INF;
+    Move best_move = moves[0];
+    out_pv.clear();
+    out_pv.push_back(best_move);
+
+    for (int i = 0; i < moves.size(); ++i) {
+        pick_move(moves, scores, i);
+        Move m = moves[i];
+
+        if (timeman_.check_stop(nodes_)) {
+            return false;
+        }
+
+        MoveFlag flag = move_flag(m);
+        bool is_cap = (pos.piece_on(move_to(m)) != NO_PIECE) || (flag == MOVE_EN_PASSANT);
+        bool is_quiet = !is_cap && (flag != MOVE_PROMOTION);
+
+        pos.make_move(m);
+        bool gives_check = pos.in_check();
+        ++nodes_;
+
+        int score = 0;
+        if (i == 0) {
+            score = -negamax(pos, depth - 1, 1, -beta, -alpha, true, true);
+        } else {
+            int reduction = 0;
+            if (options_.use_lmr && depth >= 3 && i >= 3 && is_quiet && !in_check && !gives_check) {
+                reduction = 1 + (depth >= 6 && i >= 7 ? 1 : 0);
+                reduction = std::min(reduction, depth - 2);
+            }
+            score = -negamax(pos, depth - 1 - reduction, 1, -alpha - 1, -alpha, false, true);
+            if (!timeman_.stopped() && reduction > 0 && score > alpha) {
+                score = -negamax(pos, depth - 1, 1, -alpha - 1, -alpha, false, true);
+            }
+            if (!timeman_.stopped() && score > alpha && score < beta) {
+                score = -negamax(pos, depth - 1, 1, -beta, -alpha, true, true);
+            }
+        }
+
+        pos.unmake_move();
+
+        if (timeman_.stopped()) {
+            return false;
+        }
+
+        if (score > best_score) {
+            best_score = score;
+            best_move = m;
+            if (score > alpha) {
+                alpha = score;
+                out_pv.clear();
+                out_pv.push_back(m);
+                int child_len = pv_length_[1];
+                for (int j = 1; j < child_len; ++j) {
+                    out_pv.push_back(pv_table_[1][j]);
+                }
+            }
+        }
+    }
+
+    if (excluded.empty()) {
+        TTBound bound = (best_score >= beta) ? BOUND_LOWER : BOUND_EXACT;
+        tt_.store(pos.key(), best_move, best_score, depth, bound, 0);
+    }
+    out_best = best_move;
+    out_score = best_score;
+    return true;
+}
+
+Move Searcher::pick_skill_candidate(const std::vector<RootCandidate>& candidates,
+                                      const SkillParams& params, uint64_t pos_key,
+                                      int eff_skill, int32_t skill_seed) {
+    if (candidates.empty()) {
+        return MOVE_NONE;
+    }
+    if (candidates.size() == 1 || params.temperature_cp <= 0 || params.margin_cp <= 0) {
+        return candidates[0].move;
+    }
+
+    int best_score = candidates[0].score;
+    std::vector<const RootCandidate*> pool;
+    for (const auto& c : candidates) {
+        if (best_score - c.score <= params.margin_cp) {
+            pool.push_back(&c);
+        }
+    }
+    if (pool.size() <= 1) {
+        return candidates[0].move;
+    }
+
+    double temp = std::max(1.0, double(params.temperature_cp));
+    std::vector<double> weights;
+    weights.reserve(pool.size());
+    double sum_w = 0.0;
+    for (const auto* c : pool) {
+        int diff = std::max(0, best_score - c->score);
+        double w = std::exp(-double(diff) / temp);
+        weights.push_back(w);
+        sum_w += w;
+    }
+    if (sum_w <= 0.0) {
+        return candidates[0].move;
+    }
+
+    uint64_t seed = 0;
+    if (skill_seed > 0) {
+        seed = uint64_t(skill_seed) ^ pos_key ^ (uint64_t(eff_skill + 1) * 0x9e3779b97f4a7c15ULL);
+    } else {
+        uint64_t clk = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
+        uint64_t salt = g_clock_salt.fetch_add(1, std::memory_order_relaxed);
+        seed = clk ^ (salt * 0xbf58476d1ce4e5b9ULL) ^ pos_key;
+    }
+    splitmix64_next(seed);
+    double u = double(splitmix64_next(seed) >> 11) * (1.0 / double(1ULL << 53)) * sum_w;
+
+    double accum = 0.0;
+    for (size_t i = 0; i < pool.size(); ++i) {
+        accum += weights[i];
+        if (u <= accum) {
+            return pool[i]->move;
+        }
+    }
+    return pool.back()->move;
+}
+
+SearchResult Searcher::search_handicapped(Position& pos, const SearchLimits& limits,
+                                          bool print_info, int eff_skill) {
+    SearchResult result;
+    nodes_ = 0;
+    seldepth_ = 0;
+
+    for (auto& k : killers_) {
+        k[0] = MOVE_NONE;
+        k[1] = MOVE_NONE;
+    }
+
+    MoveList legal_moves;
+    generate_legal(pos, legal_moves);
+    if (legal_moves.empty()) {
+        return result;
+    }
+
+    SkillParams params = skill_params_for_level(eff_skill);
+    SearchLimits eff_limits = limits;
+    eff_limits.depth = (limits.depth > 0) ? std::min(limits.depth, params.max_depth) : params.max_depth;
+    if (params.max_nodes > 0) {
+        eff_limits.nodes =
+            (limits.nodes > 0) ? std::min(limits.nodes, params.max_nodes) : params.max_nodes;
+    }
+    eff_limits.hard_cap_ms = params.movetime_cap_ms;
+
+    result.best_move = legal_moves[0];
+    timeman_.start(eff_limits, int(pos.side_to_move()));
+
+    int target_k = std::min<int>(params.candidate_count, legal_moves.size());
+    int max_d = timeman_.max_depth();
+    int prev_score = 0;
+    std::vector<RootCandidate> completed_candidates;
+
+    for (int d = 1; d <= max_d; ++d) {
+        seldepth_ = 0;
+        Move best_m = MOVE_NONE;
+        int best_s = 0;
+        std::vector<Move> best_pv;
+        std::vector<Move> excluded;
+
+        bool ok = false;
+        if (options_.use_aspiration && d >= 4 &&
+            std::abs(prev_score) < SCORE_MATE - MAX_MATE_PLY) {
+            int delta = 25;
+            int alpha = std::max(-SCORE_INF, prev_score - delta);
+            int beta = std::min(SCORE_INF, prev_score + delta);
+            while (true) {
+                ok = search_root_excluding(pos, d, alpha, beta, excluded, best_m, best_s, best_pv);
+                if (!ok) {
+                    break;
+                }
+                if (best_s <= alpha) {
+                    alpha = (delta >= 500) ? -SCORE_INF : std::max(-SCORE_INF, alpha - delta);
+                    delta *= 2;
+                } else if (best_s >= beta) {
+                    beta = (delta >= 500) ? SCORE_INF : std::min(SCORE_INF, beta + delta);
+                    delta *= 2;
+                } else {
+                    break;
+                }
+            }
+        } else {
+            ok = search_root_excluding(pos, d, -SCORE_INF, SCORE_INF, excluded, best_m, best_s,
+                                       best_pv);
+        }
+
+        if (!ok) {
+            break;
+        }
+
+        prev_score = best_s;
+        result.depth = d;
+        result.seldepth = std::max(d, seldepth_);
+        result.score = best_s;
+        result.nodes = nodes_;
+        result.time_ms = timeman_.elapsed_ms();
+        result.pv = best_pv;
+        result.best_move = best_m;
+
+        std::vector<RootCandidate> depth_cands;
+        depth_cands.push_back({best_m, best_s, best_pv});
+        excluded.push_back(best_m);
+
+        for (int k = 1; k < target_k; ++k) {
+            Move alt_m = MOVE_NONE;
+            int alt_s = 0;
+            std::vector<Move> alt_pv;
+            if (!search_root_excluding(pos, d, -SCORE_INF, SCORE_INF, excluded, alt_m, alt_s,
+                                       alt_pv)) {
+                break;
+            }
+            depth_cands.push_back({alt_m, alt_s, alt_pv});
+            excluded.push_back(alt_m);
+        }
+
+        std::stable_sort(depth_cands.begin(), depth_cands.end(),
+                         [](const RootCandidate& a, const RootCandidate& b) {
+                             return a.score > b.score;
+                         });
+        completed_candidates = depth_cands;
+
+        if (print_info) {
+            uint64_t nps = (result.time_ms > 0)
+                               ? (result.nodes * 1000ULL) / uint64_t(result.time_ms)
+                               : result.nodes;
+            std::ostringstream oss;
+            oss << "info depth " << result.depth
+                << " seldepth " << result.seldepth
+                << " score " << format_score(result.score)
+                << " nodes " << result.nodes
+                << " nps " << nps
+                << " time " << result.time_ms
+                << " pv";
+            for (Move m : result.pv) {
+                oss << ' ' << move_to_uci(m);
+            }
+            std::cout << oss.str() << '\n' << std::flush;
+        }
+
+        if (!timeman_.can_start_next_iteration(d)) {
+            break;
+        }
+    }
+
+    if (!completed_candidates.empty()) {
+        Move picked = pick_skill_candidate(completed_candidates, params, pos.key(), eff_skill,
+                                           options_.skill_seed);
+        if (picked != MOVE_NONE) {
+            result.best_move = picked;
         }
     }
 

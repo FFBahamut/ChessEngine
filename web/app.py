@@ -23,12 +23,14 @@ from .engine_bridge import (
 )
 from .games import GameNotFoundError, GameStore, IllegalMoveError
 from .models import (
-    LEVEL_CONFIGS,
+    LEVEL_BY_ID,
+    LEVEL_TABLE,
     CreateGameRequest,
     EngineMetadataResponse,
     EngineReplyInfo,
     GameStateResponse,
     HealthResponse,
+    LevelInfo,
     MoveRequest,
 )
 
@@ -137,6 +139,10 @@ def create_app(
             engine_id=engine_id,
         )
 
+    @app.get("/api/levels", response_model=list[LevelInfo])
+    async def get_levels() -> list[LevelInfo]:
+        return LEVEL_TABLE
+
     @app.get("/api/engine", response_model=EngineMetadataResponse)
     async def get_engine() -> EngineMetadataResponse:
         try:
@@ -150,16 +156,15 @@ def create_app(
         if over or rec.board.turn == rec.player_color:
             return None
 
-        kind, val = LEVEL_CONFIGS[rec.level]
-        depth = val if kind == "depth" else None
-        movetime_ms = val if kind == "movetime" else None
+        cfg = LEVEL_BY_ID[rec.level]
 
         try:
             out = await engine_bridge.search(
                 initial_fen=rec.initial_fen,
                 moves_uci=list(rec.moves_uci),
-                depth=depth,
-                movetime_ms=movetime_ms,
+                movetime_ms=cfg.movetime_ms,
+                skill_level=cfg.skill,
+                skill_seed=rec.skill_seed,
                 timeout_s=15.0,
             )
         except EngineUnavailableError as exc:
@@ -174,7 +179,9 @@ def create_app(
     @app.post("/api/games", response_model=GameStateResponse)
     async def create_game(req: CreateGameRequest) -> GameStateResponse:
         try:
-            rec = game_store.create_game(color=req.color, level=req.level, fen=req.fen)
+            rec = game_store.create_game(
+                color=req.color, level=req.level, fen=req.fen, skill_seed=req.skill_seed
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -334,6 +341,8 @@ def create_app(
                             initial_fen=target_fen,
                             moves_uci=[],
                             movetime_ms=mt,
+                            skill_level=20,
+                            skill_seed=0,
                             on_info=on_info,
                             timeout_s=min(60.0, mt / 1000.0 + 5.0),
                         )

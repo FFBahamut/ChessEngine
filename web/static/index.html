@@ -35,7 +35,7 @@
   <main class="workspace">
     <section class="board-column" aria-label="Chessboard area">
       <div class="board-with-eval">
-        <div class="eval-wrapper" aria-label="Evaluation bar">
+        <div id="eval-wrapper" class="eval-wrapper hidden" aria-label="Evaluation bar">
           <div class="eval-bar" role="img" aria-label="Position evaluation">
             <div id="eval-fill" class="eval-fill"></div>
           </div>
@@ -81,7 +81,12 @@
         </div>
       </section>
 
-      <section class="card">
+      <label id="show-engine-info-row" class="checkbox-row">
+        <input id="chk-show-engine-info" type="checkbox" aria-label="Show engine info">
+        Show engine info
+      </label>
+
+      <section id="engine-info-card" class="card hidden">
         <h2>Engine Info</h2>
         <dl class="telemetry-grid">
           <dt>Depth</dt>
@@ -127,13 +132,8 @@
       </label>
       <label>
         Engine Level
-        <select id="ng-level" aria-label="Choose engine level">
-          <option value="1">Level 1 (depth 2)</option>
-          <option value="2">Level 2 (depth 4)</option>
-          <option value="3" selected>Level 3 (100 ms)</option>
-          <option value="4">Level 4 (500 ms)</option>
-          <option value="5">Level 5 (2000 ms)</option>
-        </select>
+        <select id="ng-level" aria-label="Choose engine level"></select>
+        <span id="ng-level-desc" class="muted-note"></span>
       </label>
       <label>
         Custom FEN (optional)

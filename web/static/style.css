@@ -467,6 +467,21 @@ dialog::backdrop {
   gap: 0.5rem;
 }
 
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.muted-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
 .promo-choices {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
